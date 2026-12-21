@@ -71,6 +71,44 @@ Some providers or models reject the legacy parameter; use a compatible model.
 Real provider compatibility is subject to testing, and cloud API calls can
 incur charges under the user's provider account.
 
+## Saved endpoint profiles
+
+Create a profile explicitly (no network request is made):
+
+```bash
+moxyshell ai-profile add local --model qwen3.5:4b-q4_K_M
+moxyshell ai-profile list
+moxyshell ai-profile show local
+moxyshell ai-models --profile local
+moxyshell ai --profile local --max-tokens 4096 "Explain Git branches."
+```
+
+Use a model actually advertised by your endpoint. For a remote compatible
+provider, supply `--base-url https://YOUR_ENDPOINT/v1` and, if needed,
+`--api-key-env YOUR_API_KEY_ENV` when adding the profile. Set the actual key
+in that environment variable separately. Never put secrets in the model ID,
+URL, or profile name. The JSON file records endpoint/model and the optional
+environment variable name, not its value; it is not encrypted. Profiles
+are stored under `~/.moxyshell/ai-profiles/`. No profile is selected
+automatically, and saving/listing/showing profiles never contacts a provider.
+To change a profile, explicitly remove it using `ai-profile remove NAME`
+before adding a replacement. Profile options cannot be combined with a
+separate model, URL or credential option; `--timeout` and `--max-tokens`
+remain per-request settings. An interrupted write may leave an invalid
+profile; remove and recreate it if needed.
+
+## Offline diagnostics
+
+```bash
+moxyshell doctor
+```
+
+Shows host information (unless hidden using `MOXYSHELL_HIDE_HOST_INFO=1`),
+current process peak memory and cumulative CPU time. The memory probe is
+best effort on Windows, Linux and macOS, and shows Unknown if unavailable.
+These readings exclude separate Ollama/native processes, do not measure
+idle resource usage, and do not contact an AI provider.
+
 ## Safety and privacy
 
 - The AI model receives only the explicitly supplied prompt and model name;

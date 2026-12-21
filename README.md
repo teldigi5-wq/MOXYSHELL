@@ -170,7 +170,9 @@ MOXYSHELL is not currently published to PyPI.
 
 Discover available models with `moxyshell ai-models`, then use
 `moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a
-compatible endpoint. AI responses remain text-only.
+compatible endpoint. Save an explicit endpoint/model with `moxyshell ai-profile add`,
+and inspect offline resource diagnostics with `moxyshell doctor`.
+AI responses remain text-only.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
