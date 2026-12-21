@@ -15,6 +15,8 @@ DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_PROMPT_CHARS = 32_768
 MAX_MODEL_CHARS = 256
+MAX_CONTEXT_CHARS = 32_768
+MAX_HISTORY_TURNS = 16
 MAX_MODELS = 1000
 DEFAULT_MAX_TOKENS = 2048
 MAX_OUTPUT_TOKENS = 8192
@@ -132,19 +134,41 @@ def list_models(*, base_url=DEFAULT_BASE_URL, api_key_env=None, timeout=30):
     return tuple(sorted(names))
 
 
-def chat_response(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
-                  timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+def validate_chat_options(model, base_url, timeout, max_tokens):
     if not _valid_model(model):
         raise AIError("Provide a valid model name")
-    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
-        raise AIError(f"Provide a prompt of 1–{MAX_PROMPT_CHARS} characters")
     if type(max_tokens) is not int or not 1 <= max_tokens <= MAX_OUTPUT_TOKENS:
         raise AIError(f"AI output token limit must be between 1 and {MAX_OUTPUT_TOKENS}")
+    if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
+        raise AIError("AI timeout must be between 1 and 120 seconds")
+    endpoint_url(base_url)
+
+
+def validate_messages(messages):
+    if (not isinstance(messages, (list, tuple)) or not messages
+            or len(messages) > 2 * MAX_HISTORY_TURNS + 1 or len(messages) % 2 != 1):
+        raise AIError("Invalid AI conversation message count")
+    total = 0
+    for index, message in enumerate(messages):
+        role = "user" if index % 2 == 0 else "assistant"
+        if (not isinstance(message, dict) or set(message) != {"role", "content"}
+                or message["role"] != role or not isinstance(message["content"], str)
+                or not message["content"].strip()):
+            raise AIError("Invalid AI conversation message")
+        total += len(message["content"])
+        if total > MAX_CONTEXT_CHARS:
+            raise AIError("AI conversation exceeded the character limit")
+
+
+def conversation_response(model, messages, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
+                          timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+    validate_chat_options(model, base_url, timeout, max_tokens)
+    validate_messages(messages)
     result = _request_json(
         base_url, "chat/completions", api_key_env=api_key_env, timeout=timeout,
         body={
             "model": model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": list(messages),
             "stream": False,
             "max_tokens": max_tokens,
         },
@@ -160,6 +184,16 @@ def chat_response(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
             return ChatResult("", True)
         raise AIError("AI endpoint did not return text")
     return ChatResult(terminal_text(message), truncated)
+
+
+def chat_response(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
+                  timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
+        raise AIError(f"Provide a prompt of 1–{MAX_PROMPT_CHARS} characters")
+    return conversation_response(
+        model, [{"role": "user", "content": prompt}],
+        base_url=base_url, api_key_env=api_key_env, timeout=timeout, max_tokens=max_tokens,
+    )
 
 
 def chat(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,

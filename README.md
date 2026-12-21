@@ -172,7 +172,8 @@ Discover available models with `moxyshell ai-models`, then use
 `moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a
 compatible endpoint. Save an explicit endpoint/model with `moxyshell ai-profile add`,
 and inspect offline resource diagnostics with `moxyshell doctor`.
-AI responses remain text-only.
+Use `moxyshell ai-chat --profile PROFILE_NAME` for an interactive, bounded
+in-memory conversation. AI responses remain text-only.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
@@ -371,7 +372,8 @@ environment and repeats the complete regression suite.
 The default virtual mode is an educational terminal environment. Native
 mode explicitly delegates to a real OS shell with the current user's
 rights; it is not a sandbox. The separate AI command sends only the supplied
-prompt to the selected endpoint and never executes returned model text.
+prompt to the selected endpoint (interactive chat also sends retained chat context)
+and never executes returned model text.
 
 - Downloads are simulated.
 - The virtual MoxyAI simulation operates offline. The opt-in AI gateway can contact a user-selected endpoint.

@@ -65,8 +65,8 @@ this endpoint; an explicit model ID can still be used for chat.
 
 Replace the model with one your provider supports. The first adapter supports
 the OpenAI-compatible chat completions JSON subset, including text responses
-and the `max_tokens` parameter. Providers with other formats, streaming,
-conversation memory, function calls and automatic execution are not supported.
+and the `max_tokens` parameter. Providers with other formats, streaming, function calls and automatic execution
+are not supported. Interactive text conversations use the same adapter.
 Some providers or models reject the legacy parameter; use a compatible model.
 Real provider compatibility is subject to testing, and cloud API calls can
 incur charges under the user's provider account.
@@ -97,6 +97,32 @@ separate model, URL or credential option; `--timeout` and `--max-tokens`
 remain per-request settings. An interrupted write may leave an invalid
 profile; remove and recreate it if needed.
 
+## Interactive AI chat
+
+```bash
+moxyshell ai-chat --profile coder --timeout 120
+```
+
+Or use `--model MODEL_ID` and optional endpoint/auth arguments instead of a
+profile. An interactive terminal is required. Each turn sends the current
+prompt and retained user/assistant messages to the selected endpoint.
+Remote provider requests may use more tokens and incur costs. The default
+history is eight completed turns; `--history-turns` accepts 0–16, where
+zero disables retention. The aggregate message text is capped at 32,768
+Unicode code points (not a model-specific token budget); older complete
+pairs are dropped to fit. Providers may have lower context limits.
+Failed, empty, truncated and oversized turns are not retained.
+Responses are text-only and not streamed yet.
+
+Local chat controls:
+
+- `/help`: show chat controls.
+- `/reset`: clear in-memory context (does not erase provider logs or console scrollback).
+- `/exit`: leave chat; Ctrl+C also ends the session.
+
+No transcript is saved by MOXYSHELL; terminal software or the chosen provider
+may retain its own logs. No AI output is executed as a shell command.
+
 ## Offline diagnostics
 
 ```bash
@@ -111,8 +137,9 @@ idle resource usage, and do not contact an AI provider.
 
 ## Safety and privacy
 
-- The AI model receives only the explicitly supplied prompt and model name;
-  no filesystem data, terminal history, hostname or automatic system context.
+- One-shot chat sends the explicitly supplied prompt and model name;
+  interactive chat additionally sends bounded in-memory conversation context.
+  Neither attaches filesystem data, shell history, hostname or automatic system context.
 - The request does not follow redirects or inherit proxy configuration.
 - Non-loopback endpoints require HTTPS. The user is responsible for trusting
   the chosen endpoint and local server.
