@@ -1,9 +1,10 @@
 import argparse
+import json
 import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise, benchmark
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -72,7 +73,11 @@ def main(argv=None):
     profile_commands.add_parser("remove").add_argument("name")
     audit = commands.add_parser("ai-audit", help="view local AI action audit metadata without network access")
     audit.add_argument("--limit", type=int, default=20, help="number of recent records (1–100)")
-    commands.add_parser("doctor", help="show offline host and process diagnostics")
+    diagnostics = commands.add_parser("doctor", help="show offline host and process diagnostics")
+    diagnostics.add_argument("--json", action="store_true", help="emit versioned JSON diagnostics")
+    bench = commands.add_parser("benchmark", help="measure fresh-process offline diagnostic performance")
+    bench.add_argument("--samples", type=int, default=5, help="fresh processes to measure (3–20)")
+    bench.add_argument("--json", action="store_true", help="emit versioned JSON benchmark results")
     args = parser.parse_args(argv)
 
     if args.command and (args.virtual or args.native):
@@ -86,8 +91,19 @@ def main(argv=None):
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
 
+    if args.command == "benchmark":
+        try:
+            data = benchmark.measure(args.samples)
+            print(json.dumps(data, indent=2) if args.json else benchmark.render(data))
+            return 0
+        except benchmark.BenchmarkError as error:
+            print(f"Benchmark error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
+
     if args.command == "doctor":
-        print(doctor.report())
+        print(json.dumps(doctor.metrics(), indent=2) if args.json else doctor.report())
         return 0
 
     if args.command == "ai-profile":

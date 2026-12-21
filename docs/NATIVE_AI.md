@@ -451,3 +451,13 @@ This workflow intentionally does not edit the original in place. Both names foll
 Unlike ai-create, revision requires sharing the entire selected source and the user task with the chosen endpoint. MOXYSHELL displays the source contents in escaped form, model and endpoint, and requires exact `SEND` before contacting the provider. Use a trusted local model or review privacy implications first; cancellation before SEND does not transmit the source. After a valid non-identical revision, MOXYSHELL shows a unified escaped line diff, original and new digests, and exact output path. A separate `CREATE` confirmation is required. Cancelling after SEND cannot undo the already-sent request. The original identity and exact bytes are rechecked before sending, after the response, and immediately before output creation. If modified, the revision is refused; the original is never overwritten. The existing exclusive creation primitive and its limitations apply. The optional local audit stores only action metadata, not either filename, source, draft or prompt.
 
 AI output is unverified and may invent facts. This copy-based workflow preserves the original but is not an in-place editor, race-free filesystem sandbox, or protection against disclosure by a selected endpoint. Windows path races and slow filesystem operations remain limitations.
+
+## Offline performance benchmark
+
+```bash
+moxyshell doctor --json
+moxyshell benchmark --samples 5
+moxyshell benchmark --samples 5 --json
+```
+
+JSON diagnostics use a versioned format. The benchmark starts 3–20 fresh Python processes running `moxyshell doctor --json` with host detail probes hidden, no model/provider calls, and a 15-second child timeout. Wall time includes launch, imports, diagnostics and exit. CPU time and peak RAM are measured from the child process up to its diagnostic sample point, not the benchmark parent. The report provides minimum/median/maximum elapsed time, median CPU time and maximum available peak RAM with sample count; unsupported memory measurements remain unavailable. Results vary by machine, OS, Python version, import caches and system load. They do not quantify idle interactive-shell, native child-command, GPU, local inference or remote provider usage. JSON output contains no paths, API keys, prompts, or model responses.

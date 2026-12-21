@@ -202,6 +202,8 @@ Use `ai-create --workspace PATH --filename NAME.txt --profile PROFILE_NAME "Draf
 
 Use `ai-revise --workspace PATH --source original.txt --filename revised.txt --profile PROFILE_NAME "Improve the wording"` to explicitly share a selected plain-text file, inspect a diff, and approve a separate revised copy. Two confirmations (SEND and CREATE) are required. The original is never overwritten.
 
+For repeatable offline performance measurements, run `moxyshell benchmark --samples 5`. It times fresh diagnostic-process launches and reports wall time, process CPU time, peak RAM and memory-sample availability. Add `--json` for machine-readable output. It does not load models or measure interactive idle usage.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

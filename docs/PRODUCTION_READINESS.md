@@ -77,3 +77,7 @@ history bounds and calculator review remain separate work.
 - Local HTTP or remote HTTPS only; bounded response size and per-operation timeout.
 - Validate real Windows, Linux and macOS terminal behavior, local and remote
   provider compatibility, and review the security boundaries before release.
+
+## Offline baseline measurement
+
+Use `moxyshell benchmark --samples 5 --json` to record a fresh-process diagnostic baseline on each supported OS and Python version. The workload excludes AI requests and hides host probes. Track wall-time minimum/median/maximum, process CPU median and maximum sampled peak RAM. Do not compare mixed machines as a regression gate, or interpret peak RAM as idle RAM; interactive workloads, native subprocesses and provider inference require separate measurements. A 15-second timeout is per benchmark child, not an application-wide execution limit. No production resource thresholds have been established yet.
