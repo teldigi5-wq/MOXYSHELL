@@ -200,6 +200,8 @@ For explicit read-only filesystem scopes, use `ai-action --workspace PATH --dire
 
 Use `ai-create --workspace PATH --filename NAME.txt --profile PROFILE_NAME "Draft a short note"` to preview an AI draft and explicitly approve creation of a new UTF-8 text file. Existing files are never overwritten. Only a user-selected plain .txt filename and up to 8192 bytes of text are supported; type `CREATE` to confirm.
 
+Use `ai-revise --workspace PATH --source original.txt --filename revised.txt --profile PROFILE_NAME "Improve the wording"` to explicitly share a selected plain-text file, inspect a diff, and approve a separate revised copy. Two confirmations (SEND and CREATE) are required. The original is never overwritten.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

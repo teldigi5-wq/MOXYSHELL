@@ -242,3 +242,7 @@ For scoped read-only actions, user-supplied workspace and relative directory arg
 ## Explicit text creation
 
 The separate `ai-create` subcommand receives a user-selected workspace and filename. The provider supplies only a bounded plain-text draft, validated before rendering an escaped full preview with a digest. The approval token is CREATE. After approval, optional audit start is committed, the workspace is revalidated, and a new file is opened exclusively (with descriptor-relative/no-follow checks on supported POSIX systems). Existing files are never opened for writing. Windows path-based checks are not race-free. The operation writes exact UTF-8 bytes and does not invoke a shell, upload the result, or retry. A failed write can leave a partial new file.
+
+## Controlled revised text copies
+
+The separate `ai-revise` subcommand reads one explicitly selected, bounded plain-text source with regular-file/link/identity checks. It displays the full escaped source and selected endpoint and requires SEND before providing the source and task to the model. A strict JSON response is parsed into a revised draft, the source is checked again, and a unified escaped diff and digests are displayed. CREATE approval authorizes only a separate exclusive new-file write; the source is never opened for writing. The original is rechecked immediately before creation, and optional local auditing records metadata only. This is deliberately a copy workflow, not an in-place editor or race-free sandbox.

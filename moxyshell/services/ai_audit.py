@@ -9,7 +9,7 @@ from pathlib import Path
 
 from moxyshell.services import ai_gateway, ai_actions
 
-AUDIT_ACTIONS = frozenset(ai_actions.ACTIONS) | {"create-text-file"}
+AUDIT_ACTIONS = frozenset(ai_actions.ACTIONS) | {"create-text-file", "revise-text-copy"}
 MAX_RECORDS = 500
 MAX_VIEW = 100
 _STATES = {"approved", "completed", "failed", "interrupted"}

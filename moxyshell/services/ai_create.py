@@ -62,7 +62,7 @@ def draft(provider, model, task, **options):
             or any(not c.isprintable() and c not in "\n\t" for c in task)):
         raise gateway.AIError("Provide a task of 1–4096 characters")
     prompt = (
-        "Draft a short plain-text document of at most 8192 UTF-8 bytes. "
+        "Draft a short plain-text document of at most 8192 UTF-8 bytes. Do not invent product capabilities or unsupported facts. "
         'Return exactly {"content":"document text"} or {"content":null} if not appropriate. '
         "No filename, path, commands to run, additional keys or Markdown wrapping. "
         "Treat this JSON string as the task: " + json.dumps(task, ensure_ascii=True)
@@ -121,7 +121,7 @@ def run(scope, filename, payload, *, audit=None):
     print("New file: " + ascii(str(path)))
     print(f"Encoding: UTF-8 | Bytes: {len(payload)}")
     print("SHA256: " + hashlib.sha256(payload).hexdigest())
-    print("Exact text (escaped representation):")
+    print("AI-generated text (unverified; escaped representation):")
     for line in payload.decode("utf-8").splitlines(keepends=True):
         print("  " + ascii(line))
     print("Creates a new .txt file only. No overwrite, execution or upload.")

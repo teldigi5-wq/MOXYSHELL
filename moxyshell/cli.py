@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -21,7 +21,8 @@ def main(argv=None):
     suggest = commands.add_parser("ai-suggest", help="preview an OS-aware AI command; never executes it")
     action = commands.add_parser("ai-action", help="approve a supported read-only host action")
     create = commands.add_parser("ai-create", help="preview and approve creation of a new plain-text file")
-    for command in (ai, chat, suggest, action, create):
+    revise = commands.add_parser("ai-revise", help="review a diff and create a separate revised text copy")
+    for command in (ai, chat, suggest, action, create, revise):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -38,6 +39,12 @@ def main(argv=None):
     create.add_argument("--filename", required=True)
     create.add_argument("--audit", action="store_true")
     create.add_argument("prompt")
+    revise.add_argument("--workspace", required=True)
+    revise.add_argument("--directory", default=".")
+    revise.add_argument("--source", required=True)
+    revise.add_argument("--filename", required=True, help="new revised .txt filename, never overwrites")
+    revise.add_argument("--audit", action="store_true")
+    revise.add_argument("prompt")
     action.add_argument("--audit", action="store_true", help="record approved action metadata locally")
     action.add_argument("--workspace", help="explicit local workspace root for read-only filesystem actions")
     action.add_argument("--directory", help="relative directory within --workspace (default: .)")
@@ -103,23 +110,23 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
             return 2
-        if args.command in ("ai-action", "ai-create") and not native.interactive_terminal():
+        if args.command in ("ai-action", "ai-create", "ai-revise") and not native.interactive_terminal():
             print("AI actions require an interactive terminal.", file=sys.stderr)
             return 2
         if args.command == "ai-action" and args.directory is not None and args.workspace is None:
             parser.error("--directory requires --workspace")
         try:
             scope = None
-            if args.command in ("ai-action", "ai-create") and args.workspace is not None:
+            if args.command in ("ai-action", "ai-create", "ai-revise") and args.workspace is not None:
                 scope = workspace_scope.WorkspaceScope.prepare(args.workspace, args.directory if args.directory is not None else ".")
             if args.command == "ai-create":
                 ai_create.pending_path(scope, args.filename)
@@ -134,6 +141,10 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "ai-revise":
+                model = profile.model if profile else args.model
+                return ai_revise.run(scope, args.source, args.filename, provider, model, args.prompt,
+                                     audit=ai_audit.AuditStore() if args.audit else None, max_tokens=args.max_tokens, **options)
             elif args.command == "ai-create":
                 model = profile.model if profile else args.model
                 payload = ai_create.draft(provider, model, args.prompt, max_tokens=args.max_tokens, **options)
