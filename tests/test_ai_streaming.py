@@ -119,6 +119,55 @@ class StreamTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(gateway.AIError):
                 self.read()
 
+    def _usage_trailer(self, reason, content=""):
+        return b"data: " + json.dumps({
+            "choices": [{"index": 0, "delta": {"role": "assistant", "content": content},
+                         "finish_reason": reason}],
+            "usage": {"total_tokens": 42}
+        }).encode() + b"\n\n"
+
+    def test_router_duplicate_terminal_usage_trailer(self):
+        for reason in ("stop", "length"):
+            with self.subTest(reason=reason):
+                self.server.parts = [event("hello"), event("", reason=reason),
+                                     self._usage_trailer(reason), DONE]
+                chunks = []
+                self.assertEqual(self.read(chunks.append), gateway.ChatResult("hello", reason == "length"))
+                self.assertEqual(chunks, ["hello"])
+
+    def test_repeated_finish_without_usage_rejected(self):
+        self.server.parts = [event("hello"), event(reason="stop"), event(reason="stop"), DONE]
+        with self.assertRaises(gateway.AIError):
+            self.read()
+
+    def test_conflicting_terminal_usage_rejected(self):
+        self.server.parts = [event("hello"), event(reason="stop"), self._usage_trailer("length"), DONE]
+        with self.assertRaises(gateway.AIError):
+            self.read()
+
+    def test_terminal_usage_with_extra_text_rejected(self):
+        self.server.parts = [event("hello"), event(reason="stop"), self._usage_trailer("stop", "extra"), DONE]
+        with self.assertRaises(gateway.AIError):
+            self.read()
+
+    def test_multiple_duplicate_usage_trailers_rejected(self):
+        self.server.parts = [event("hello"), event(reason="stop"), self._usage_trailer("stop"),
+                             self._usage_trailer("stop"), DONE]
+        with self.assertRaises(gateway.AIError):
+            self.read()
+
+    def test_provider_error_events_never_treated_as_success(self):
+        for data in (
+            {"error": {"message": "private upstream details"}, "choices": []},
+            {"choices": [{"error": {"message": "private upstream details"},
+                          "delta": {}, "finish_reason": "stop"}]},
+        ):
+            self.server.parts = [event("partial"), event(reason="stop"),
+                                 b"data: " + json.dumps(data).encode() + b"\n\n", DONE]
+            with self.assertRaisesRegex(gateway.AIError, "provider reported a stream error") as error:
+                self.read()
+            self.assertNotIn("private upstream details", str(error.exception))
+
     def test_reject_content_after_finish(self):
         self.server.parts = [event("hello"), event(reason="stop"), event("extra"), DONE]
         with self.assertRaises(gateway.AIError):

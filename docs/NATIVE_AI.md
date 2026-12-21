@@ -179,7 +179,10 @@ moxyshell ai-chat --profile coder --stream --timeout 120
 
 The selected provider must support OpenAI-compatible server-sent events
 (SSE), with a text choice, finish reason (`stop` or `length`), and
-`[DONE]` marker. There is no automatic retry or buffered fallback.
+`[DONE]` marker. A single repeated terminal reason with empty content and
+usage metadata is accepted, as observed in OpenRouter-compatible streaming.
+Extra text, conflicting finish reasons and provider-reported errors still fail;
+provider error payloads are not printed. There is no automatic retry or buffered fallback.
 Only sanitized content deltas are displayed; reasoning metadata and usage
 metadata are not shown, and tool calls are not supported.
 Stream framing counts toward the 1 MiB response byte limit, with additional
