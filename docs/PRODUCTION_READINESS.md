@@ -68,8 +68,7 @@ The interactive editor discards an overlong line rather than executing
 a truncated command. Ctrl+U explicitly clears the line and overflow state.
 The plain input fallback still relies on Python's input() and validates
 the result before execution. These limits are not a hard process-memory
-cap. Virtual shell escape sanitization and calculator review remain separate
-work. Live path validation and copy/move preflight enforce the same
+cap. Virtual shell escape sanitization remains separate work. Live path validation and copy/move preflight enforce the same
 64-level depth limit as snapshots; over-depth operations leave the tree unchanged.
 Simulated download history evicts the oldest records without deleting virtual
 files; history remains session-local.
@@ -117,3 +116,14 @@ conversation history or structured action data. This is one targeted
 display-hardening measure, not a complete audit. Review of filesystem
 race conditions, virtual shell rendering and quota performance, native shell behavior,
 provider privacy, dependency/build provenance and recovery remains open.
+
+## Calculator review baseline
+
+Both calculators use bounded AST evaluation rather than executing Python.
+The basic engine preflights integer powers that provably exceed its magnitude
+limit. Scientific mode uses an explicit Decimal context (round-to-nearest,
+ties-to-even, fixed exponent limits, explicit domain/overflow/underflow traps),
+canonicalizes zero, rejects oversized function argument lists before evaluating
+them, and rejects nonzero angles that underflow during radians conversion.
+Basic floating-point arithmetic and scientific trigonometry are approximate;
+the bounds are not a formal numerical verification or a hard wall-time cap.

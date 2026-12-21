@@ -121,6 +121,14 @@ basename /projects/demo/
 
 Evaluate arithmetic and advanced numerical mathematics offline. Scientific mode supports large integers, high-precision decimals, trigonometry, logarithms, statistics, factorials and combinatorics. No arbitrary Python execution is permitted.
 
+Scientific decimal operations reject overflow, subnormal results and numerical
+underflow instead of silently rounding an out-of-range nonzero value to zero.
+Scientific precision ranges from 16 to 200 significant digits, with at most
+2,000 decimal orders of magnitude in either direction for nonzero values.
+Trigonometric functions use degree inputs and machine floating-point arithmetic,
+not arbitrary-precision trigonometry; nonzero inputs that convert to zero
+radians are rejected. Basic arithmetic retains ordinary floating-point rounding.
+
 ### Syntax
 
 ```text
