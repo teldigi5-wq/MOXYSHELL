@@ -11,7 +11,7 @@ from moxyshell.ui.foxmark import render_fox
 class StartupBanner:
 
     @staticmethod
-    def render(renderer, session, command_count):
+    def render(renderer, session, command_count, *, native_shell=None):
 
         palette = ThemeManager.get_theme(session.theme)
 
@@ -140,10 +140,13 @@ class StartupBanner:
             palette.foreground
         )
 
-        add(
-            f"Commands  : {command_count} available",
-            palette.foreground
-        )
+        if native_shell is None:
+            add(
+                f"Commands  : {command_count} available",
+                palette.foreground
+            )
+        else:
+            add(f"Shell     : {native_shell}", palette.foreground)
 
         add(
             f"Theme     : {palette.title}",
@@ -151,7 +154,8 @@ class StartupBanner:
         )
 
         add(
-            "Mode      : Virtual / Offline",
+            "Mode      : Virtual / Offline" if native_shell is None
+            else "Mode      : Native / Real system",
             palette.foreground
         )
 
@@ -172,29 +176,35 @@ class StartupBanner:
 
         lines.append("")
 
-        add(
-            "MoxyAI    : Local simulation ready",
-            palette.success
-        )
+        if native_shell is not None:
+            add("AI        : moxyshell ai (opt-in, text only)", palette.success)
+            lines.append(renderer.divider(session.theme))
+            add("Real system: commands can change or delete real files.", palette.secondary, bold=True)
+            add("Runs with your current user permissions. Type exit to leave.", palette.secondary)
+        else:
+            add(
+                "MoxyAI    : Local simulation ready",
+                palette.success
+            )
 
-        add(
-            "MozKit    : Workspace presets ready",
-            palette.success
-        )
+            add(
+                "MozKit    : Workspace presets ready",
+                palette.success
+            )
 
-        lines.append(
-            renderer.divider(session.theme)
-        )
+            lines.append(
+                renderer.divider(session.theme)
+            )
 
-        add(
-            "Type 'help' to discover commands.",
-            palette.secondary
-        )
+            add(
+                "Type 'help' to discover commands.",
+                palette.secondary
+            )
 
-        add(
-            "Type 'theme' to explore color themes.",
-            palette.secondary
-        )
+            add(
+                "Type 'theme' to explore color themes.",
+                palette.secondary
+            )
 
         lines.append("")
 
