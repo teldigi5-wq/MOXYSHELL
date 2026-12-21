@@ -3,7 +3,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import closing, redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
@@ -44,7 +44,7 @@ class AuditTests(unittest.TestCase):
 
     def test_no_sensitive_fields(self):
         self.store.start("disk-space")
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             fields = [r[1] for r in db.execute("PRAGMA table_info(action_events)")]
         self.assertEqual(fields, ["sequence", "record_id", "approved_at", "action", "status", "finished_at"])
 
@@ -99,10 +99,20 @@ class AuditTests(unittest.TestCase):
             self.store.recent()
         self.path.unlink()
         self.store.start("runtime-info")
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("UPDATE action_events SET action=?", ("\x1b[1m",))
         with self.assertRaises(au.AuditError):
             self.store.recent()
+
+    def test_database_handles_released_after_success_and_failure(self):
+        record = self.store.start("runtime-info")
+        self.store.finish(record, "completed")
+        self.assertEqual(self.store.recent()[0][3], "completed")
+        with self.assertRaises(au.AuditError):
+            self.store.finish(record, "failed")
+        # On Windows, unlink fails if any SQLite connection remains open.
+        self.path.unlink()
+        self.assertFalse(self.path.exists())
 
     def test_cli_view_offline(self):
         self.store.start("list-directory")
