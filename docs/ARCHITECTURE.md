@@ -207,6 +207,9 @@ adds an explicitly selected OpenAI Responses adapter (buffered text only,
 fixed official HTTPS endpoint, explicit key reference, no tools or remote
 conversation IDs). Named OpenRouter and Groq providers reuse the bounded
 Chat Completions transport with fixed official HTTPS endpoints and explicit
-key references. No new runtime dependency or automatic cloud fallback is
-introduced. Compatible profile files remain version 1; provider-specific
+key references. The Gemini adapter uses a fixed Google HTTPS endpoint,
+header-based API key authentication, native generateContent messages and
+first-page model discovery. It accepts buffered text only and rejects tool
+or non-text output. No new runtime dependency or automatic cloud fallback
+is introduced. Compatible profile files remain version 1; provider-specific
 profiles use version 2.

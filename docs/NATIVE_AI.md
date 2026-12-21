@@ -152,6 +152,47 @@ Official references:
 - https://console.groq.com/docs/openai
 - https://console.groq.com/docs/api-reference
 
+## Dedicated Google Gemini provider
+
+The `gemini` provider uses Google's native REST `generateContent` API
+at `https://generativelanguage.googleapis.com/v1beta`. It accepts only
+the fixed official endpoint and an explicit API key environment variable
+name. The key is sent in Google's `x-goog-api-key` header, never the URL.
+Configure your own key from Google AI Studio in the current environment.
+
+```bash
+moxyshell ai-models --provider gemini --api-key-env GEMINI_API_KEY
+moxyshell ai-profile add gemini-cloud --provider gemini --model YOUR_MODEL --api-key-env GEMINI_API_KEY
+moxyshell ai --profile gemini-cloud "Explain binary search in two sentences."
+moxyshell ai-chat --profile gemini-cloud --timeout 120
+```
+
+Choose a text-capable model accessible to your account (use the bare ID,
+without the `models/` prefix). Discovery filters the first page to models
+advertising `generateContent`; other modalities may still be advertised.
+It does not paginate automatically or guarantee access to a particular
+model. Known model IDs can be entered directly.
+
+The adapter sends explicit text and bounded retained history, maps assistant
+messages to Google's model role, and requests one candidate with
+`maxOutputTokens` set to the CLI limit. Thinking can consume tokens in that
+limit. Thought metadata is not displayed or retained. Tool calls, non-text
+parts, blocked or unsuccessful responses are rejected. Token-limit partial
+responses are not retained in history. No tools, provider-side conversation
+IDs, or automatic model fallback are requested.
+
+This initial adapter supports **buffered text only**, not SSE streaming.
+Use chat without `--stream` when selecting Gemini. Switching to Gemini
+from a streaming chat is rejected without changing the previous target.
+All existing bounds and network protections remain in place.
+API usage is subject to the user's account limits and billing; no live
+Google API key was used for automated tests.
+
+Official references:
+- https://ai.google.dev/api/generate-content
+- https://ai.google.dev/api/models
+- https://aistudio.google.com/apikey
+
 ## Saved endpoint profiles
 
 Create a profile explicitly (no network request is made):

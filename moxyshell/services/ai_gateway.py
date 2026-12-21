@@ -3,6 +3,7 @@
 import ipaddress
 import json
 import os
+import re
 from dataclasses import dataclass
 from contextlib import contextmanager
 from http.client import HTTPException
@@ -13,6 +14,8 @@ from urllib.request import (
 )
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+_GEMINI_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", re.ASCII)
 USER_AGENT = "MOXYSHELL/0.1.0"  # Keep in sync with the release version.
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_SSE_LINE_BYTES = 65_536
@@ -87,12 +90,31 @@ def _valid_model(model):
     )
 
 
+def validate_gemini_model(model):
+    if not isinstance(model, str) or not _GEMINI_MODEL.fullmatch(model):
+        raise AIError("Provide a Gemini model ID without the models/ prefix")
+
+
+def _gemini_url(base_url, resource):
+    # Google's key header is only permitted on these exact resources.
+    if base_url != GEMINI_BASE_URL:
+        raise AIError("Gemini requires its fixed official HTTPS endpoint")
+    if resource == "models":
+        return base_url + "/models"
+    if isinstance(resource, str) and resource.startswith("models/") and resource.endswith(":generateContent"):
+        validate_gemini_model(resource[len("models/"):-len(":generateContent")])
+        return base_url + "/" + resource
+    raise AIError("Unsupported Gemini API resource")
+
+
 @contextmanager
 def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=None,
-                   accept="application/json"):
+                   accept="application/json", gemini=False):
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
         raise AIError("AI timeout must be between 1 and 120 seconds")
-    url = endpoint_url(base_url, resource=resource)
+    url = _gemini_url(base_url, resource) if gemini else endpoint_url(base_url, resource=resource)
+    if gemini and not api_key_env:
+        raise AIError("Gemini requires an explicit API key environment variable")
     headers = {"Content-Type": "application/json", "Accept": accept,
                "User-Agent": USER_AGENT}
     if api_key_env:
@@ -102,7 +124,10 @@ def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=Non
             raise AIError("Invalid API key environment variable name") from None
         if not key or not key.isascii() or any(ord(c) < 33 or ord(c) > 126 for c in key):
             raise AIError("Requested API key is missing or invalid")
-        headers["Authorization"] = "Bearer " + key
+        if gemini:
+            headers["x-goog-api-key"] = key
+        else:
+            headers["Authorization"] = "Bearer " + key
     data = None if body is None else json.dumps(
         body, ensure_ascii=True
     ).encode("utf-8")
@@ -121,8 +146,8 @@ def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=Non
         raise AIError("Could not connect to the AI endpoint or read its response") from None
 
 
-def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None):
-    with _open_response(base_url, resource, api_key_env=api_key_env, timeout=timeout, body=body) as response:
+def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None, gemini=False):
+    with _open_response(base_url, resource, api_key_env=api_key_env, timeout=timeout, body=body, gemini=gemini) as response:
         data = response.read(MAX_RESPONSE_BYTES + 1)
     if len(data) > MAX_RESPONSE_BYTES:
         raise AIError("AI response exceeded the size limit")

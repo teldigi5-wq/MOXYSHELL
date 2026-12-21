@@ -32,6 +32,8 @@ class AIProfile:
         if not isinstance(self.base_url, str) or len(self.base_url) > 2048 or not self.base_url.isprintable():
             raise ProfileError("Invalid profile base URL")
         ai_gateway.endpoint_url(self.base_url)
+        if self.provider == ai_providers.GEMINI:
+            ai_gateway.validate_gemini_model(self.model)
         if self.api_key_env is not None and (
             not isinstance(self.api_key_env, str) or not _ENV.fullmatch(self.api_key_env)
         ):

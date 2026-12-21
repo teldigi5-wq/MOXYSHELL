@@ -1,13 +1,14 @@
 """Text-only provider dispatch with fixed endpoints for named cloud providers."""
 import re
 
-from moxyshell.services import ai_gateway as gateway
+from moxyshell.services import ai_gateway as gateway, ai_gemini
 
 COMPATIBLE = "compatible"
 OPENAI = "openai"
 OPENROUTER = "openrouter"
 GROQ = "groq"
-PROVIDERS = (COMPATIBLE, OPENAI, OPENROUTER, GROQ)
+GEMINI = "gemini"
+PROVIDERS = (COMPATIBLE, OPENAI, OPENROUTER, GROQ, GEMINI)
 CHAT_PROVIDERS = (COMPATIBLE, OPENROUTER, GROQ)
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -16,6 +17,7 @@ _FIXED_ENDPOINTS = {
     OPENAI: ("OpenAI", OPENAI_BASE_URL),
     OPENROUTER: ("OpenRouter", OPENROUTER_BASE_URL),
     GROQ: ("Groq", GROQ_BASE_URL),
+    GEMINI: ("Gemini", gateway.GEMINI_BASE_URL),
 }
 _ENV = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}", re.ASCII)
 
@@ -40,6 +42,10 @@ def resolve_endpoint(provider, base_url, api_key_env):
 def validate(provider, model, *, base_url, api_key_env, timeout, max_tokens, stream=False):
     base_url = resolve_endpoint(provider, base_url, api_key_env)
     gateway.validate_chat_options(model, base_url, timeout, max_tokens)
+    if provider == GEMINI:
+        gateway.validate_gemini_model(model)
+        if stream:
+            raise gateway.AIError("Gemini streaming is not supported yet; start chat without --stream")
     if provider == OPENAI and stream:
         raise gateway.AIError("OpenAI Responses streaming is not supported yet; start chat without --stream")
     return base_url
@@ -47,6 +53,8 @@ def validate(provider, model, *, base_url, api_key_env, timeout, max_tokens, str
 
 def list_models(provider, **options):
     options["base_url"] = resolve_endpoint(provider, options.get("base_url"), options.get("api_key_env"))
+    if provider == GEMINI:
+        return ai_gemini.list_models(**options)
     return gateway.list_models(**options)
 
 
@@ -108,6 +116,9 @@ def conversation_response(provider, model, messages, *, base_url=None, api_key_e
             model, messages, base_url=base_url, api_key_env=api_key_env,
             timeout=timeout, max_tokens=max_tokens,
         )
+    if provider == GEMINI:
+        return ai_gemini.conversation_response(model, messages, base_url=base_url,
+                                              api_key_env=api_key_env, timeout=timeout, max_tokens=max_tokens)
     result = gateway._request_json(
         base_url, "responses", api_key_env=api_key_env, timeout=timeout,
         body={"model": model, "input": list(messages), "max_output_tokens": max_tokens,
