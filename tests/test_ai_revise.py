@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from moxyshell import cli
@@ -84,6 +85,40 @@ class ReviseTests(unittest.TestCase):
         with patch("builtins.input", return_value="SEND") as approve, patch.object(p, "chat_response", return_value=reply("unchanged\n")), redirect_stdout(io.StringIO()):
             self.assertEqual(self.run_revision(), 0)
             approve.assert_called_once()
+
+    def test_path_metadata_can_be_stale_but_handle_bytes_are_verified(self):
+        real_lstat = Path.lstat
+        def stale(path):
+            info = real_lstat(path)
+            if path == self.source:
+                return SimpleNamespace(st_mode=info.st_mode, st_nlink=info.st_nlink,
+                    st_file_attributes=getattr(info, "st_file_attributes", 0),
+                    st_dev=info.st_dev, st_ino=info.st_ino, st_size=info.st_size + 9,
+                    st_mtime_ns=info.st_mtime_ns - 1000000, st_ctime_ns=info.st_ctime_ns - 1000000)
+            return info
+        with patch.object(Path, "lstat", stale):
+            snapshot = r.read_source(self.scope, "original.txt")
+            self.assertEqual(snapshot.payload, self.original)
+
+    def test_path_and_handle_identity_mismatch_rejected(self):
+        real_lstat = Path.lstat
+        def changed(path):
+            info = real_lstat(path)
+            if path == self.source:
+                return SimpleNamespace(st_mode=info.st_mode, st_nlink=info.st_nlink,
+                    st_file_attributes=getattr(info, "st_file_attributes", 0),
+                    st_dev=info.st_dev, st_ino=info.st_ino + 1)
+            return info
+        with patch.object(Path, "lstat", changed), self.assertRaisesRegex(g.AIError, "Source changed before reading"):
+            r.read_source(self.scope, "original.txt")
+
+    def test_same_size_content_change_before_send_rejected(self):
+        def approve(_):
+            self.source.write_bytes(b"X" + self.original[1:])
+            return "SEND"
+        with patch("builtins.input", side_effect=approve), patch.object(p, "chat_response") as ask, redirect_stdout(io.StringIO()), self.assertRaises(g.AIError):
+            self.run_revision()
+        ask.assert_not_called()
 
     def test_source_changed_before_send_no_request(self):
         def approve(_):

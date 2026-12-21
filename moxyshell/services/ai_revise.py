@@ -21,24 +21,32 @@ def _identity(info):
     if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
             or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
         raise gateway.AIError("Source must be a regular single-link text file, not a link or reparse point")
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return (info.st_dev, info.st_ino)
+
+
+def _handle_state(info):
+    return (_identity(info), info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
 def read_source(scope, filename):
     path = scope.revalidate() / ai_create.validate_name(filename)
     try:
-        before = _identity(path.lstat())
-        if not 0 < before[2] <= ai_create.MAX_BYTES:
-            raise gateway.AIError("Source must contain 1–8192 UTF-8 bytes")
+        path_identity = _identity(path.lstat())
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         fd = os.open(path, flags)
         with os.fdopen(fd, "rb") as file:
-            if _identity(os.fstat(file.fileno())) != before:
+            # Path metadata and handle metadata can differ on Windows after a write.
+            # Compare only file identity across interfaces; use the same open
+            # handle for size and timestamp consistency checks.
+            before = _handle_state(os.fstat(file.fileno()))
+            if before[0] != path_identity:
                 raise gateway.AIError("Source changed before reading")
+            if not 0 < before[1] <= ai_create.MAX_BYTES:
+                raise gateway.AIError("Source must contain 1–8192 UTF-8 bytes")
             payload = file.read(ai_create.MAX_BYTES + 1)
-            if _identity(os.fstat(file.fileno())) != before:
+            if _handle_state(os.fstat(file.fileno())) != before:
                 raise gateway.AIError("Source changed while reading")
-        if _identity(path.lstat()) != before or len(payload) != before[2]:
+        if _identity(path.lstat()) != path_identity or len(payload) != before[1]:
             raise gateway.AIError("Source changed while reading")
         content = payload.decode("utf-8")
     except (OSError, UnicodeError):
@@ -46,7 +54,7 @@ def read_source(scope, filename):
     if (not content.strip() or any(not x.isprintable() and x not in "\n\t\r" for x in content)
             or "\r" in content.replace("\r\n", "")):
         raise gateway.AIError("Source must contain printable UTF-8 text and LF or CRLF line endings")
-    return Snapshot(payload, before)
+    return Snapshot(payload, path_identity)
 
 
 def _check(scope, source, snapshot):
