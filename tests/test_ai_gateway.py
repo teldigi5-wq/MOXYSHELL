@@ -86,6 +86,18 @@ class GatewayTests(unittest.TestCase):
             gateway.chat("model", "prompt", base_url=self.url)
         self.assertEqual(len(self.server.requests), 1)
 
+    def test_buffered_provider_errors_and_unsupported_finish(self):
+        for response in (
+            {"error": {"message": "private"}, "choices": [{"message": {"content": "answer"}}]},
+            {"choices": [{"error": {"message": "private"}, "message": {"content": "answer"}}]},
+            {"choices": [{"message": {"content": "partial"}, "finish_reason": "error"}]},
+            {"choices": [{"message": {"content": "partial", "tool_calls": [{"id": "x"}]}}]},
+        ):
+            self.server.payload = json.dumps(response).encode()
+            with self.subTest(response=response), self.assertRaises(gateway.AIError) as error:
+                gateway.chat("model", "prompt", base_url=self.url)
+            self.assertNotIn("private", str(error.exception))
+
     def test_bad_response(self):
         self.server.payload = b'{"choices":[]}'
         with self.assertRaisesRegex(gateway.AIError, "unsupported response"):

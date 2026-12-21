@@ -186,9 +186,30 @@ def conversation_response(model, messages, *, base_url=DEFAULT_BASE_URL, api_key
         },
     )
     try:
-        choice = result["choices"][0]
-        message = choice["message"]["content"]
-        truncated = choice.get("finish_reason") == "length"
+        if not isinstance(result, dict):
+            raise ValueError
+        if result.get("error") is not None:
+            raise AIError("AI provider reported a response error")
+        choices = result["choices"]
+        if not isinstance(choices, list) or len(choices) != 1:
+            raise ValueError
+        choice = choices[0]
+        if not isinstance(choice, dict):
+            raise ValueError
+        if choice.get("error") is not None:
+            raise AIError("AI provider reported a response error")
+        payload = choice["message"]
+        if not isinstance(payload, dict):
+            raise ValueError
+        if payload.get("tool_calls") or payload.get("function_call"):
+            raise AIError("AI tool calls are not supported")
+        message = payload["content"]
+        reason = choice.get("finish_reason")
+        if reason not in (None, "stop", "length"):
+            raise AIError("AI response stopped for an unsupported reason")
+        truncated = reason == "length"
+    except AIError:
+        raise
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise AIError("AI endpoint returned an unsupported response") from None
     if not isinstance(message, str):
@@ -236,6 +257,7 @@ def stream_response(model, messages, *, on_text, base_url=DEFAULT_BASE_URL,
     validate_messages(messages)
     chunks = []
     finish = None
+    usage_trailer_seen = False
     body = {"model": model, "messages": list(messages), "stream": True, "max_tokens": max_tokens}
     with _open_response(base_url, "chat/completions", api_key_env=api_key_env,
                         timeout=timeout, body=body, accept="text/event-stream") as response:
@@ -248,6 +270,10 @@ def stream_response(model, messages, *, on_text, base_url=DEFAULT_BASE_URL,
                 return ChatResult("".join(chunks), finish == "length")
             try:
                 item = json.loads(event.decode("utf-8"))
+                if not isinstance(item, dict):
+                    raise ValueError
+                if item.get("error") is not None:
+                    raise AIError("AI provider reported a stream error")
                 choices = item["choices"]
                 if not isinstance(choices, list) or len(choices) > 1:
                     raise ValueError
@@ -256,6 +282,8 @@ def stream_response(model, messages, *, on_text, base_url=DEFAULT_BASE_URL,
                 choice = choices[0]
                 if not isinstance(choice, dict) or choice.get("index", 0) != 0:
                     raise ValueError
+                if choice.get("error") is not None:
+                    raise AIError("AI provider reported a stream error")
                 delta = choice["delta"]
                 if not isinstance(delta, dict) or delta.get("role", "assistant") != "assistant":
                     raise ValueError
@@ -265,10 +293,16 @@ def stream_response(model, messages, *, on_text, base_url=DEFAULT_BASE_URL,
                 if content is not None and not isinstance(content, str):
                     raise ValueError
                 reason = choice.get("finish_reason")
-                if finish is not None and (content or reason is not None):
-                    raise ValueError
                 if reason is not None and reason not in ("stop", "length"):
                     raise AIError("AI stream stopped for an unsupported reason")
+                if finish is not None and (content or reason is not None):
+                    # Some compatible routers repeat the terminal choice with
+                    # empty content when attaching final usage accounting.
+                    if (not usage_trailer_seen and not content and reason == finish
+                            and isinstance(item.get("usage"), dict)):
+                        usage_trailer_seen = True
+                        continue
+                    raise ValueError
             except AIError:
                 raise
             except (ValueError, KeyError, TypeError, RecursionError):
