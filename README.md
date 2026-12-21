@@ -190,6 +190,10 @@ Use `moxyshell ai-suggest --profile PROFILE_NAME "List Python files"` for
 an OS-aware command preview. It displays a suggested command, explanation
 and AI-estimated risk without executing anything.
 
+### Approval-controlled AI actions
+
+`moxyshell ai-action --profile PROFILE_NAME "Show free disk space on this volume"` selects a fixed, read-only local operation and previews its exact scope. Type `RUN` to approve. Supported actions are current-filesystem disk usage, immediate directory entry names (up to 100), and basic Python/OS/CPU information. No shell commands, model-selected paths, file contents, automatic execution, or result uploads. This is not a general-purpose agent or a sandbox.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

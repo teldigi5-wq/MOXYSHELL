@@ -226,3 +226,7 @@ printable fields and response size limits constrain presentation, not command
 semantics. It only displays text and an unverified model-estimated risk label;
 there is no execution, local-file access, command-history capture, or execution
 approval mechanism in this stage.
+
+## Approval-controlled AI actions
+
+The `ai-action` subcommand uses the established provider dispatcher to choose one identifier from a small read-only catalog. A strict JSON validator rejects arbitrary commands, parameters, paths and unknown actions. The interactive local approval stage displays a fixed description and scope, then accepts only exact `RUN` input. Execution dispatches to Python filesystem/runtime APIs, with no shell invocation or subprocess creation. The local result is never sent back to the provider. This deliberately separates model selection from execution and is not a sandbox or a general-purpose autonomous agent.

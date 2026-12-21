@@ -392,3 +392,17 @@ idle resource usage, and do not contact an AI provider.
 
 The existing default launch remains `moxyshell` (or `moxyshell --virtual`).
 Development changes should be tested before publishing a new release.
+
+## Approval-controlled AI actions
+
+```bash
+moxyshell ai-action --profile PROFILE_NAME "Show free disk space on this volume"
+moxyshell ai-action --profile PROFILE_NAME "List the immediate entries in the current directory"
+moxyshell ai-action --profile PROFILE_NAME "Show Python version and logical CPU count"
+```
+
+The selected endpoint receives the user prompt and a fixed action catalog, not the current directory, file names or contents, host diagnostics, chat history or output. The user should not include sensitive material in the prompt. The model returns a single action identifier or null; invalid, extra-field, unsupported or truncated responses fail closed. There is no free-form command, argument or path interpretation.
+
+MOXYSHELL displays its own operation description and local scope before asking for the exact input `RUN`. Any other input or EOF cancels, and Ctrl+C interrupts. Non-interactive use is rejected before making an AI request. There is no `--yes` or streaming mode. All actions run through fixed Python APIs at the current user's permissions. Results are displayed locally, not returned to the model.
+
+The catalog supports disk usage of the filesystem containing the current directory, up to 100 immediate directory entry names (not recursive, no file contents; names escaped for terminal safety), and OS identifier/Python version/logical CPU count. Filesystem probes may block on inaccessible or slow mounts; the AI request timeout does not cover local filesystem operations. This is not a security sandbox or a general command execution mechanism. Changes, arbitrary shell execution and automatic retries are not supported.

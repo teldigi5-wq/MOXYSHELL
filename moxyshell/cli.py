@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -19,7 +19,8 @@ def main(argv=None):
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
     suggest = commands.add_parser("ai-suggest", help="preview an OS-aware AI command; never executes it")
-    for command in (ai, chat, suggest):
+    action = commands.add_parser("ai-action", help="approve a supported read-only host action")
+    for command in (ai, chat, suggest, action):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -28,9 +29,10 @@ def main(argv=None):
         command.add_argument("--timeout", type=float, default=30)
         command.add_argument("--max-tokens", type=int, default=ai_gateway.DEFAULT_MAX_TOKENS,
                              help="requested output token limit (1–8192; default 2048)")
-        if command is not suggest:
+        if command in (ai, chat):
             command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    action.add_argument("prompt", help="describe a read-only task; only the prompt and action catalog are sent")
     suggest.add_argument("prompt", help="describe the task; only this text and OS/shell family are sent")
     suggest.add_argument("--target", choices=tuple(ai_suggest.TARGETS), help="override the detected shell target")
     chat.add_argument("--history-turns", type=int, default=ai_conversation.DEFAULT_HISTORY_TURNS,
@@ -82,14 +84,17 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat", "ai-suggest") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
+            return 2
+        if args.command == "ai-action" and not native.interactive_terminal():
+            print("AI actions require an interactive terminal.", file=sys.stderr)
             return 2
         try:
             profile = ai_profiles.ProfileStore().get(args.profile) if args.profile is not None else None
@@ -103,6 +108,10 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "ai-action":
+                model = profile.model if profile else args.model
+                selected = ai_actions.choose(provider, model, args.prompt, max_tokens=args.max_tokens, **options)
+                return ai_actions.run(selected)
             elif args.command == "ai-suggest":
                 try:
                     target = args.target or ai_suggest.detect_target()
