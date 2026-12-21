@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -18,7 +18,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
-    for command in (ai, chat):
+    suggest = commands.add_parser("ai-suggest", help="preview an OS-aware AI command; never executes it")
+    for command in (ai, chat, suggest):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -27,8 +28,11 @@ def main(argv=None):
         command.add_argument("--timeout", type=float, default=30)
         command.add_argument("--max-tokens", type=int, default=ai_gateway.DEFAULT_MAX_TOKENS,
                              help="requested output token limit (1–8192; default 2048)")
-        command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
+        if command is not suggest:
+            command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    suggest.add_argument("prompt", help="describe the task; only this text and OS/shell family are sent")
+    suggest.add_argument("--target", choices=tuple(ai_suggest.TARGETS), help="override the detected shell target")
     chat.add_argument("--history-turns", type=int, default=ai_conversation.DEFAULT_HISTORY_TURNS,
                       help="completed turns to retain in memory (0–16; default 8)")
     models = commands.add_parser("ai-models", help="list models from a selected AI endpoint")
@@ -78,11 +82,11 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
@@ -99,6 +103,15 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "ai-suggest":
+                try:
+                    target = args.target or ai_suggest.detect_target()
+                except OSError:
+                    raise ai_gateway.AIError("No supported native shell found; specify --target") from None
+                model = profile.model if profile else args.model
+                result = ai_suggest.suggest(provider, model, args.prompt, target,
+                                            max_tokens=args.max_tokens, **options)
+                print(ai_suggest.render(result, target))
             elif args.command == "ai-chat":
                 conversation = ai_conversation.Conversation(
                     profile.model if profile else args.model, max_tokens=args.max_tokens,

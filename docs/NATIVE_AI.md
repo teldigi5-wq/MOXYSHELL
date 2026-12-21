@@ -233,6 +233,36 @@ Official references:
 - https://platform.claude.com/docs/en/api/messages/create
 - https://platform.claude.com/docs/en/api/models/list
 
+## AI command suggestions (preview only)
+
+Ask for an operating-system command in natural language:
+
+```bash
+moxyshell ai-suggest --profile PROFILE_NAME "List Python files in the current directory."
+moxyshell ai-suggest --profile PROFILE_NAME --target linux-bash "Show available disk space."
+```
+
+Replace `PROFILE_NAME` with a saved profile. The same explicitly selected
+provider/model/key options as `ai` are supported. The preview uses a
+buffered request, even when the provider normally supports streaming.
+Use `--target` to specify a shell for another system: `windows-powershell`,
+`linux-bash`, `linux-sh`, `macos-zsh` or `macos-sh`. Otherwise the
+detected native shell family is used. No actual executable path,
+current directory, environment data, local files or history is sent;
+the request contains the explicit task, target OS/shell and formatting
+instructions. Avoid entering secrets or private content, especially
+when using a cloud endpoint.
+
+A valid response contains one single-line command (or null), a single-line
+explanation and a model-estimated risk label. The preview refuses malformed,
+oversized, truncated, multi-line or nonprintable suggestions. The
+model is asked to prefer non-destructive commands, but these constraints
+are **not a shell syntax validator, risk classifier, sandbox or guarantee
+of safety**. A syntactically acceptable line may contain multiple operations.
+Inspect every suggestion and its effects before manually choosing to use it.
+No command will be executed by this subcommand, no output will be captured
+from the shell and no proposed command is persisted by MOXYSHELL.
+
 ## Saved endpoint profiles
 
 Create a profile explicitly (no network request is made):

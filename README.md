@@ -186,6 +186,10 @@ discovery. `--provider anthropic` uses the native Claude Messages API for
 buffered text chat and model discovery. Gemini and Anthropic streaming
 are not yet supported.
 
+Use `moxyshell ai-suggest --profile PROFILE_NAME "List Python files"` for
+an OS-aware command preview. It displays a suggested command, explanation
+and AI-estimated risk without executing anything.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

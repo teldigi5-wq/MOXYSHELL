@@ -216,3 +216,13 @@ model discovery, with explicit bearer key references and the same
 text-only boundaries. No new runtime dependency or automatic cloud
 fallback is introduced. Compatible profile files remain version 1; provider-specific
 profiles use version 2.
+
+## AI command previews
+
+The opt-in `ai-suggest` subcommand reuses the provider dispatcher for a
+bounded buffered request containing only the explicit task, target OS/shell
+family and formatting instructions. A strict JSON envelope, single-line
+printable fields and response size limits constrain presentation, not command
+semantics. It only displays text and an unverified model-estimated risk label;
+there is no execution, local-file access, command-history capture, or execution
+approval mechanism in this stage.
