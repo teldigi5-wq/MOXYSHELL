@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from moxyshell.core.limits import MAX_VFS_DEPTH
 from moxyshell.vfs.models import VirtualFile, VirtualDirectory
 
 
@@ -77,7 +78,23 @@ class VirtualFileSystem:
 
             parts.append(part)
 
+        if len(parts) > MAX_VFS_DEPTH:
+            raise ValueError("Maximum filesystem depth exceeded")
+
         return "/" + "/".join(parts)
+
+    @staticmethod
+    def _check_subtree_depth(node, destination):
+        # Root is depth 0. Inspect the whole subtree before copy/move so
+        # rejecting a deep descendant cannot leave partially changed state.
+        pending = [(node, destination.count("/"))]
+        while pending:
+            current, depth = pending.pop()
+            if depth > MAX_VFS_DEPTH:
+                raise ValueError("Maximum filesystem depth exceeded")
+            if isinstance(current, VirtualDirectory):
+                pending.extend((child, depth + 1)
+                               for child in current.children.values())
 
     def resolve(self, path, cwd="/"):
         normalized = self.normalize_path(path, cwd)
@@ -263,6 +280,7 @@ class VirtualFileSystem:
         if name in parent.children:
             raise FileExistsError(dst)
 
+        self._check_subtree_depth(node, dst)
         cloned = deepcopy(node)
         cloned.name = name
 
@@ -294,6 +312,7 @@ class VirtualFileSystem:
         if dst_name in dst_parent.children:
             raise FileExistsError(dst)
 
+        self._check_subtree_depth(node, dst)
         src_parent.remove(src_name)
 
         node.name = dst_name

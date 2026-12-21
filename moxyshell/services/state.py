@@ -9,6 +9,7 @@ from pathlib import Path
 from moxyshell.core.parser import parse_command
 from moxyshell.core.limits import (
     MAX_ALIASES as SESSION_MAX_ALIASES,
+    MAX_VFS_DEPTH,
     validate_alias_budget
 )
 from moxyshell.vfs.filesystem import VirtualFileSystem
@@ -21,7 +22,7 @@ class StateStore:
     VERSION = 1
 
     MAX_SIZE = 16 * 1024 * 1024
-    MAX_DEPTH = 64
+    MAX_DEPTH = MAX_VFS_DEPTH
     MAX_NODES = 10000
     MAX_ALIASES = SESSION_MAX_ALIASES
 

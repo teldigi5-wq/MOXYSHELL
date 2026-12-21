@@ -1,5 +1,7 @@
 
+from collections import deque
 from dataclasses import dataclass
+from moxyshell.core.limits import MAX_DOWNLOAD_HISTORY
 from datetime import datetime, timezone
 from math import isfinite
 from random import Random
@@ -76,7 +78,7 @@ class DownloadEngine:
         self._sleep = sleeper
         self._clock = clock
 
-        self._history = []
+        self._history = deque(maxlen=MAX_DOWNLOAD_HISTORY)
         self._active = False
         self._cancel_requested = False
 

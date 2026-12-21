@@ -295,7 +295,9 @@ download "demo file.zip" 50
 
 ## download-history
 
-Display completed and cancelled simulated transfers.
+Displays up to the 1,000 most recent completed or cancelled simulated
+transfers in the current session. Older history entries are evicted; this
+does not delete virtual download files.
 
 ### Syntax
 
