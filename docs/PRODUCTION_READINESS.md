@@ -81,3 +81,9 @@ history bounds and calculator review remain separate work.
 ## Offline baseline measurement
 
 Use `moxyshell benchmark --samples 5 --json` to record a fresh-process diagnostic baseline on each supported OS and Python version. The workload excludes AI requests and hides host probes. Track wall-time minimum/median/maximum, process CPU median and maximum sampled peak RAM. Do not compare mixed machines as a regression gate, or interpret peak RAM as idle RAM; interactive workloads, native subprocesses and provider inference require separate measurements. A 15-second timeout is per benchmark child, not an application-wide execution limit. No production resource thresholds have been established yet.
+
+## Distribution integrity checks
+
+CI verifies the wheel and source archive against the checked-out source before installing the wheel. The verifier checks exact expected file membership and bytes, wheel RECORD SHA-256 and sizes, MIT license, package version, pure-Python wheel tag, zero declared runtime dependencies, and console entry point. It rejects unexpected members, path traversal, links, case collisions and oversized members/archives without extracting or executing the distributions. Use one freshly built wheel and source archive from a trusted, unchanged source tree.
+
+The verifier prints distribution SHA-256 digests for local comparison. It is not a malware/secret scanner, signature, authenticated provenance, SBOM, reproducibility guarantee, or proof of an uncompromised build environment. The archives and source should not be concurrently modified. Archive validation is scoped to MOXYSHELL's current setuptools distribution layout. Signed releases and broader supply-chain review remain pending.

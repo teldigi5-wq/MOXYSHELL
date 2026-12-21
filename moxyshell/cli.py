@@ -78,6 +78,9 @@ def main(argv=None):
     bench = commands.add_parser("benchmark", help="measure fresh-process offline diagnostic performance")
     bench.add_argument("--samples", type=int, default=5, help="fresh processes to measure (3–20)")
     bench.add_argument("--json", action="store_true", help="emit versioned JSON benchmark results")
+    integrity = commands.add_parser("verify-dist", help="check built distributions against a selected source tree offline")
+    integrity.add_argument("--directory", default="dist", help="directory containing exactly one wheel and source archive")
+    integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
     args = parser.parse_args(argv)
 
     if args.command and (args.virtual or args.native):
@@ -89,6 +92,15 @@ def main(argv=None):
             return 0
         except ai_gateway.AIError as error:
             print(f"Audit error: {error}", file=sys.stderr)
+            return 1
+
+    if args.command == "verify-dist":
+        from moxyshell.services import distribution_integrity
+        try:
+            print(distribution_integrity.render(distribution_integrity.verify(args.directory, args.source)))
+            return 0
+        except distribution_integrity.IntegrityError as error:
+            print(f"Distribution error: {error}", file=sys.stderr)
             return 1
 
     if args.command == "benchmark":

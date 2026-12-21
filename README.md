@@ -204,6 +204,8 @@ Use `ai-revise --workspace PATH --source original.txt --filename revised.txt --p
 
 For repeatable offline performance measurements, run `moxyshell benchmark --samples 5`. It times fresh diagnostic-process launches and reports wall time, process CPU time, peak RAM and memory-sample availability. Add `--json` for machine-readable output. It does not load models or measure interactive idle usage.
 
+After building distributions, run `python -m moxyshell verify-dist --directory dist --source .` to check wheel RECORD hashes, archive membership, expected source bytes and package metadata. CI runs the verifier before isolated installation. These are local consistency checks, not release signatures or authenticity guarantees.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

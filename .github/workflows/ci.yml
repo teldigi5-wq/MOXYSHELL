@@ -59,5 +59,8 @@ jobs:
       - name: Build Python distributions
         run: python -m build
 
+      - name: Verify distribution integrity against source
+        run: python -m moxyshell verify-dist --directory dist --source .
+
       - name: Verify installed wheel
         run: python scripts/verify_installation.py
