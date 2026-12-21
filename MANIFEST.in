@@ -27,3 +27,4 @@ include CHANGELOG.md
 
 include scripts/verify_installation.py
 include LICENSE
+include assets/moxyshell-fox.svg

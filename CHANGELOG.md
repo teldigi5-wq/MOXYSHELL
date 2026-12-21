@@ -25,4 +25,7 @@
 - 716 tests passed on Windows.
 - Five platform-specific tests skipped on Windows.
 - Independent Windows wheel installation verified.
-- Linux and macOS CI verification pending.
+- All six CI configurations passed.
+- Windows, Ubuntu and macOS verified.
+- Python 3.11 and 3.12 verified.
+- Isolated wheel installation verified across all platforms.

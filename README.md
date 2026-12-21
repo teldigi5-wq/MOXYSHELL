@@ -8,6 +8,7 @@
 
 An offline, cross-platform virtual terminal environment built with Python.
 
+[![MOXYSHELL CI](https://github.com/teldigi5-wq/MOXYSHELL/actions/workflows/ci.yml/badge.svg)](https://github.com/teldigi5-wq/MOXYSHELL/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Version](https://img.shields.io/badge/version-0.1.0-FF8D42)
@@ -105,9 +106,8 @@ protection and rollback after failed operations.
 - Python 3.11 or newer (target compatibility)
 - A terminal with UTF-8 support
 
-Python 3.12 on Windows has been tested locally.
-Linux, macOS and Python 3.11 compatibility are pending
-the GitHub Actions verification matrix.
+Python 3.11 and 3.12 have been verified on Windows,
+Ubuntu and macOS through GitHub Actions.
 
 No third-party runtime dependencies are required.
 
@@ -290,6 +290,8 @@ MOXYSHELL/
 |-- main.py
 |-- pyproject.toml
 |-- MANIFEST.in
+|-- assets/
+|   `-- moxyshell-fox.svg
 |-- moxyshell/
 |   |-- __init__.py
 |   |-- __main__.py
@@ -331,9 +333,11 @@ GitHub Actions is configured to test the following matrix:
 
 | Platform | Python 3.11 | Python 3.12 |
 | --- | --- | --- |
-| Windows | Configured | Configured |
-| Ubuntu | Configured | Configured |
-| macOS | Configured | Configured |
+| Windows | Passed | Passed |
+| Ubuntu | Passed | Passed |
+| macOS | Passed | Passed |
+
+All six jobs passed in [CI run #2](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50757217470).
 
 Each job validates Python syntax, runs the source test suite,
 builds Python distributions, installs the wheel in an isolated
@@ -373,7 +377,7 @@ history are not persisted.
 - [x] Scientific calculator
 - [x] Cross-platform keyboard implementation
 - [x] GitHub Actions configuration
-- [ ] Cross-platform CI verification
+- [x] Cross-platform CI verification
 - [x] Installable Python package
 - [x] Independent Windows wheel installation
 - [x] Automated package installation CI
