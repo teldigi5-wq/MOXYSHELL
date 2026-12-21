@@ -17,7 +17,7 @@ class ConversationReply:
 class Conversation:
     def __init__(self, model, *, base_url=gateway.DEFAULT_BASE_URL, api_key_env=None,
                  timeout=30, max_tokens=gateway.DEFAULT_MAX_TOKENS,
-                 history_turns=DEFAULT_HISTORY_TURNS):
+                 history_turns=DEFAULT_HISTORY_TURNS, stream=False):
         gateway.validate_chat_options(model, base_url, timeout, max_tokens)
         if type(history_turns) is not int or not 0 <= history_turns <= gateway.MAX_HISTORY_TURNS:
             raise gateway.AIError("History turns must be between 0 and 16")
@@ -27,6 +27,7 @@ class Conversation:
         self.timeout = timeout
         self.max_tokens = max_tokens
         self.history_turns = history_turns
+        self.stream = stream
         self._turns = []
 
     @property
@@ -36,7 +37,7 @@ class Conversation:
     def reset(self):
         self._turns.clear()
 
-    def ask(self, prompt):
+    def ask(self, prompt, *, on_text=None):
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > gateway.MAX_PROMPT_CHARS:
             raise gateway.AIError(f"Provide a prompt of 1–{gateway.MAX_PROMPT_CHARS} characters")
         # Use complete pairs only. Do not mutate history before a successful response.
@@ -51,10 +52,14 @@ class Conversation:
             messages.extend([{"role": "user", "content": user},
                              {"role": "assistant", "content": answer}])
         messages.append({"role": "user", "content": prompt})
-        result = gateway.conversation_response(
-            self.model, messages, base_url=self.base_url, api_key_env=self.api_key_env,
-            timeout=self.timeout, max_tokens=self.max_tokens,
-        )
+        options = dict(base_url=self.base_url, api_key_env=self.api_key_env,
+                       timeout=self.timeout, max_tokens=self.max_tokens)
+        if self.stream:
+            if on_text is None:
+                raise gateway.AIError("Streaming requires a text output callback")
+            result = gateway.stream_response(self.model, messages, on_text=on_text, **options)
+        else:
+            result = gateway.conversation_response(self.model, messages, **options)
         # Incomplete or blank answers never become part of future prompts.
         retained = (self.history_turns > 0 and not result.truncated and bool(result.text.strip())
                     and len(prompt) + len(result.text) <= gateway.MAX_CONTEXT_CHARS)
@@ -75,6 +80,8 @@ def run(conversation):
     print(f"History: up to {conversation.history_turns} completed turns, in memory only")
     print("Each request sends the current prompt and retained history to this endpoint.")
     print("No commands are executed. /help, /reset, /exit")
+    if conversation.stream:
+        print("Streaming enabled. Ctrl+C during a response cancels that turn.")
     try:
         while True:
             try:
@@ -94,14 +101,27 @@ def run(conversation):
                 print("/reset clears context; /exit leaves chat; /help shows these commands.")
                 continue
             try:
-                reply = conversation.ask(prompt)
+                if conversation.stream:
+                    print("AI > ", end="", flush=True)
+                    try:
+                        reply = conversation.ask(prompt, on_text=lambda text: print(text, end="", flush=True))
+                    finally:
+                        print(flush=True)
+                else:
+                    reply = conversation.ask(prompt)
+            except KeyboardInterrupt:
+                if not conversation.stream:
+                    raise
+                print("AI response cancelled; incomplete turn not retained.", file=sys.stderr)
+                continue
             except gateway.AIError as error:
                 print(f"AI error: {error}", file=sys.stderr)
                 continue
             if reply.omitted_turns:
                 print(f"AI notice: {reply.omitted_turns} older turn(s) omitted from this request.",
                       file=sys.stderr)
-            print("AI > " + reply.response.text)
+            if not conversation.stream:
+                print("AI > " + reply.response.text)
             if reply.response.truncated:
                 print("AI warning: provider output limit reached; incomplete turn was not retained.",
                       file=sys.stderr)

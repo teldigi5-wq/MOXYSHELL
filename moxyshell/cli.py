@@ -26,6 +26,7 @@ def main(argv=None):
         command.add_argument("--timeout", type=float, default=30)
         command.add_argument("--max-tokens", type=int, default=ai_gateway.DEFAULT_MAX_TOKENS,
                              help="requested output token limit (1–8192; default 2048)")
+        command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
     chat.add_argument("--history-turns", type=int, default=ai_conversation.DEFAULT_HISTORY_TURNS,
                       help="completed turns to retain in memory (0–16; default 8)")
@@ -99,15 +100,24 @@ def main(argv=None):
             elif args.command == "ai-chat":
                 conversation = ai_conversation.Conversation(
                     profile.model if profile else args.model, max_tokens=args.max_tokens,
-                    history_turns=args.history_turns, **options,
+                    history_turns=args.history_turns, stream=args.stream, **options,
                 )
                 return ai_conversation.run(conversation)
             else:
-                result = ai_gateway.chat_response(
-                    profile.model if profile else args.model, args.prompt,
-                    max_tokens=args.max_tokens, **options
-                )
-                print(result.text)
+                model = profile.model if profile else args.model
+                if args.stream:
+                    try:
+                        result = ai_gateway.stream_response(
+                            model, [{"role": "user", "content": args.prompt}],
+                            on_text=lambda text: print(text, end="", flush=True),
+                            max_tokens=args.max_tokens, **options,
+                        )
+                    finally:
+                        print(flush=True)
+                else:
+                    result = ai_gateway.chat_response(model, args.prompt,
+                                                      max_tokens=args.max_tokens, **options)
+                    print(result.text)
                 if result.truncated:
                     print("AI warning: response reached the provider's output limit; "
                           "try a higher --max-tokens value or a shorter request.",

@@ -4,6 +4,7 @@ import ipaddress
 import json
 import os
 from dataclasses import dataclass
+from contextlib import contextmanager
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -13,6 +14,8 @@ from urllib.request import (
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 MAX_RESPONSE_BYTES = 1_048_576
+MAX_SSE_LINE_BYTES = 65_536
+MAX_SSE_EVENT_BYTES = 131_072
 MAX_PROMPT_CHARS = 32_768
 MAX_MODEL_CHARS = 256
 MAX_CONTEXT_CHARS = 32_768
@@ -83,11 +86,13 @@ def _valid_model(model):
     )
 
 
-def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None):
+@contextmanager
+def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=None,
+                   accept="application/json"):
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
         raise AIError("AI timeout must be between 1 and 120 seconds")
     url = endpoint_url(base_url, resource=resource)
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    headers = {"Content-Type": "application/json", "Accept": accept}
     if api_key_env:
         try:
             key = os.environ.get(api_key_env)
@@ -104,12 +109,19 @@ def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None
     opener = build_opener(ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(request, timeout=timeout) as response:
-            data = response.read(MAX_RESPONSE_BYTES + 1)
+            yield response
     except HTTPError as error:
         error.close()
         raise AIError(f"AI endpoint returned HTTP {error.code}") from None
+    except AIError:
+        raise
     except (URLError, OSError, ValueError, HTTPException):
         raise AIError("Could not connect to the AI endpoint or read its response") from None
+
+
+def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None):
+    with _open_response(base_url, resource, api_key_env=api_key_env, timeout=timeout, body=body) as response:
+        data = response.read(MAX_RESPONSE_BYTES + 1)
     if len(data) > MAX_RESPONSE_BYTES:
         raise AIError("AI response exceeded the size limit")
     try:
@@ -184,6 +196,91 @@ def conversation_response(model, messages, *, base_url=DEFAULT_BASE_URL, api_key
             return ChatResult("", True)
         raise AIError("AI endpoint did not return text")
     return ChatResult(terminal_text(message), truncated)
+
+
+def _sse_events(response):
+    """Read bounded SSE data events, without buffering the entire HTTP body."""
+    total = event_size = 0
+    data = []
+    while True:
+        line_limit = min(MAX_SSE_LINE_BYTES, MAX_RESPONSE_BYTES - total)
+        line = response.readline(line_limit + 1)
+        if not line:
+            return
+        total += len(line)
+        if total > MAX_RESPONSE_BYTES:
+            raise AIError("AI stream exceeded the size limit")
+        if len(line) > MAX_SSE_LINE_BYTES:
+            raise AIError("AI stream line exceeded the size limit")
+        line = line.rstrip(b"\r\n")
+        if not line:
+            if data:
+                yield b"\n".join(data)
+            data = []
+            event_size = 0
+        elif line.startswith(b"data:"):
+            value = line[5:]
+            if value.startswith(b" "):
+                value = value[1:]
+            event_size += len(value) + 1
+            if event_size > MAX_SSE_EVENT_BYTES:
+                raise AIError("AI stream event exceeded the size limit")
+            data.append(value)
+        # SSE comments and unrelated event fields are ignored.
+
+
+def stream_response(model, messages, *, on_text, base_url=DEFAULT_BASE_URL,
+                    api_key_env=None, timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+    """Stream a single OpenAI-compatible text choice; require explicit completion."""
+    validate_chat_options(model, base_url, timeout, max_tokens)
+    validate_messages(messages)
+    chunks = []
+    finish = None
+    body = {"model": model, "messages": list(messages), "stream": True, "max_tokens": max_tokens}
+    with _open_response(base_url, "chat/completions", api_key_env=api_key_env,
+                        timeout=timeout, body=body, accept="text/event-stream") as response:
+        if response.headers.get_content_type() != "text/event-stream":
+            raise AIError("AI endpoint did not return an SSE stream")
+        for event in _sse_events(response):
+            if event == b"[DONE]":
+                if finish is None:
+                    raise AIError("AI stream ended without a finish reason")
+                return ChatResult("".join(chunks), finish == "length")
+            try:
+                item = json.loads(event.decode("utf-8"))
+                choices = item["choices"]
+                if not isinstance(choices, list) or len(choices) > 1:
+                    raise ValueError
+                if not choices:  # optional provider usage metadata
+                    continue
+                choice = choices[0]
+                if not isinstance(choice, dict) or choice.get("index", 0) != 0:
+                    raise ValueError
+                delta = choice["delta"]
+                if not isinstance(delta, dict) or delta.get("role", "assistant") != "assistant":
+                    raise ValueError
+                if delta.get("tool_calls") or delta.get("function_call"):
+                    raise AIError("AI tool calls are not supported")
+                content = delta.get("content")
+                if content is not None and not isinstance(content, str):
+                    raise ValueError
+                reason = choice.get("finish_reason")
+                if finish is not None and (content or reason is not None):
+                    raise ValueError
+                if reason is not None and reason not in ("stop", "length"):
+                    raise AIError("AI stream stopped for an unsupported reason")
+            except AIError:
+                raise
+            except (ValueError, KeyError, TypeError, RecursionError):
+                raise AIError("AI endpoint returned an invalid stream event") from None
+            if content:
+                text = terminal_text(content)
+                if text:
+                    chunks.append(text)
+                    on_text(text)
+            if reason is not None:
+                finish = reason
+    raise AIError("AI stream disconnected before completion")
 
 
 def chat_response(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
