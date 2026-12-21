@@ -15,10 +15,10 @@ class ConversationReply:
 
 
 class Conversation:
-    def __init__(self, model, *, base_url=gateway.DEFAULT_BASE_URL, api_key_env=None,
+    def __init__(self, model, *, base_url=None, api_key_env=None,
                  timeout=30, max_tokens=gateway.DEFAULT_MAX_TOKENS,
                  history_turns=DEFAULT_HISTORY_TURNS, stream=False, profile_name=None, provider=ai_providers.COMPATIBLE):
-        ai_providers.validate(provider, model, base_url=base_url, api_key_env=api_key_env,
+        base_url = ai_providers.validate(provider, model, base_url=base_url, api_key_env=api_key_env,
                               timeout=timeout, max_tokens=max_tokens, stream=stream)
         if type(history_turns) is not int or not 0 <= history_turns <= gateway.MAX_HISTORY_TURNS:
             raise gateway.AIError("History turns must be between 0 and 16")

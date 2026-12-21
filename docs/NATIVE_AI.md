@@ -103,6 +103,55 @@ chat compatibility for every model. No live API account was used in tests.
 
 Official reference: https://developers.openai.com/api/reference/resources/responses/methods/create
 
+## Dedicated OpenRouter and Groq providers
+
+Use `--provider openrouter` or `--provider groq` to select the official
+HTTPS endpoint without entering a URL. Both use the existing text-only
+Chat Completions adapter, including SSE streaming and model discovery.
+The endpoints are pinned to `https://openrouter.ai/api/v1` and
+`https://api.groq.com/openai/v1` respectively. Each requires an explicit
+API key environment variable name. For custom endpoints, use `compatible`.
+
+Set your own keys in the current environment before making requests.
+The following examples assume those variables have already been configured:
+
+```bash
+moxyshell ai-profile add openrouter-native --provider openrouter --model openrouter/free --api-key-env OPENROUTER_API_KEY
+moxyshell ai-chat --profile openrouter-native --stream --timeout 120
+
+moxyshell ai-models --provider groq --api-key-env GROQ_API_KEY
+moxyshell ai-profile add groq-cloud --provider groq --model YOUR_MODEL --api-key-env GROQ_API_KEY
+moxyshell ai --profile groq-cloud --stream "Explain binary search in three sentences."
+moxyshell ai-chat --profile groq-cloud --stream --timeout 120
+```
+
+Choose an accessible text-chat model from discovery; advertised models are
+not necessarily chat-compatible or free. OpenRouter's free router may
+select different models and may be subject to provider limits. Requests
+may incur charges; check account quotas and billing first.
+The shared adapter currently sends the legacy `max_tokens` option
+(which Groq documents as deprecated); models requiring a different
+request format are not supported. The model list retains the existing
+1 MiB response and 1,000-entry limits, so a large catalogue may fail
+discovery; a known model ID can still be used directly.
+
+Existing compatible profiles are unchanged. A new profile name is
+recommended for dedicated providers rather than overwriting old profiles.
+Use `/switch NAME` in interactive chat to select a different profile;
+the conversation context is cleared before any subsequent request.
+Cloud inference runs remotely; no local model download or GPU is
+required for the client. The shared HTTP transport identifies itself using
+its MOXYSHELL application user-agent instead of Python's default identity.
+A provider can still deny requests; the client does not retry with other
+identities, follow redirects, or use inherited HTTP proxies. Prompts and retained text are sent to the
+selected service. No credentials or live service calls are needed for
+the automated tests.
+
+Official references:
+- https://openrouter.ai/docs
+- https://console.groq.com/docs/openai
+- https://console.groq.com/docs/api-reference
+
 ## Saved endpoint profiles
 
 Create a profile explicitly (no network request is made):
@@ -170,7 +219,7 @@ may retain its own logs. No AI output is executed as a shell command.
 
 ## Live response streaming
 
-Use `--stream` on either one-shot or interactive chat with the compatible provider:
+Use `--stream` on either one-shot or interactive chat with the compatible, OpenRouter or Groq provider:
 
 ```bash
 moxyshell ai --profile coder --stream --timeout 120 "Explain binary search."
