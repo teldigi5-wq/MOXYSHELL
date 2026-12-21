@@ -194,6 +194,45 @@ Official references:
 - https://ai.google.dev/api/models
 - https://aistudio.google.com/apikey
 
+## Dedicated Anthropic Claude provider
+
+`--provider anthropic` selects the native Claude Messages API at
+`https://api.anthropic.com/v1`. It sends the explicitly selected API key
+environment variable as a bearer credential and pins the
+`anthropic-version: 2026-10-21` header. No alternate endpoint is allowed.
+Use a developer key scoped to a workspace that can use the chosen model;
+organization-scoped keys requiring a separate workspace header are not
+supported by this adapter.
+
+```bash
+moxyshell ai-models --provider anthropic --api-key-env ANTHROPIC_API_KEY
+moxyshell ai-profile add claude-cloud --provider anthropic --model YOUR_MODEL --api-key-env ANTHROPIC_API_KEY
+moxyshell ai --profile claude-cloud "Explain binary search."
+moxyshell ai-chat --profile claude-cloud --timeout 120
+```
+
+Only configure a key if you intend to use the live service. There is no
+key requirement for installing MOXYSHELL, running unit tests, or using
+your other providers. A saved profile records only the environment
+variable name; a missing key prevents a network request. Account usage
+may incur charges. Model discovery returns IDs from the first page
+without testing individual model access.
+
+The adapter requests buffered text, sends only the explicit prompt and
+bounded conversation history, and sets the requested output token limit.
+No tools, remote conversation IDs, automatic fallback, or extended
+thinking configuration is requested. Text is sanitized for terminal
+display, thinking blocks are ignored, and tool/non-text outputs and
+unsupported stop reasons are rejected. Token-limit partial responses are
+not retained in history. SSE streaming is not yet supported; switching to
+this provider from a streaming chat is rejected without changing the
+previous configuration. No live credentials were used in the tests.
+
+Official references:
+- https://platform.claude.com/docs/en/api/overview
+- https://platform.claude.com/docs/en/api/messages/create
+- https://platform.claude.com/docs/en/api/models/list
+
 ## Saved endpoint profiles
 
 Create a profile explicitly (no network request is made):

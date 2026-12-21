@@ -182,7 +182,9 @@ options use their fixed official HTTPS chat-completions endpoints, with model
 discovery, buffered replies and streaming. Users supply their own API key
 through an explicitly named environment variable. `--provider gemini` uses
 Google's native generateContent API for buffered text conversations and model
-discovery; Gemini streaming is not yet supported.
+discovery. `--provider anthropic` uses the native Claude Messages API for
+buffered text chat and model discovery. Gemini and Anthropic streaming
+are not yet supported.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
