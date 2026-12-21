@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -20,6 +20,7 @@ def main(argv=None):
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
     for command in (ai, chat):
         command.add_argument("--model")
+        command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
         command.add_argument("--base-url")
         command.add_argument("--api-key-env", help="name of environment variable to use for authorization")
@@ -32,6 +33,7 @@ def main(argv=None):
                       help="completed turns to retain in memory (0–16; default 8)")
     models = commands.add_parser("ai-models", help="list models from a selected AI endpoint")
     models.add_argument("--base-url")
+    models.add_argument("--provider", choices=ai_providers.PROVIDERS)
     models.add_argument("--profile", help="explicitly select a saved AI profile")
     models.add_argument("--api-key-env", help="name of environment variable to use for authorization")
     models.add_argument("--timeout", type=float, default=30)
@@ -40,7 +42,8 @@ def main(argv=None):
     add = profile_commands.add_parser("add", help="save a new profile (never overwrites)")
     add.add_argument("name")
     add.add_argument("--model", required=True)
-    add.add_argument("--base-url", default=ai_gateway.DEFAULT_BASE_URL)
+    add.add_argument("--base-url")
+    add.add_argument("--provider", choices=ai_providers.PROVIDERS, default=ai_providers.COMPATIBLE)
     add.add_argument("--api-key-env", help="environment variable NAME, not a key")
     profile_commands.add_parser("list")
     profile_commands.add_parser("show").add_argument("name")
@@ -59,13 +62,13 @@ def main(argv=None):
         try:
             store = ai_profiles.ProfileStore()
             if args.profile_action == "add":
-                store.add(args.name, ai_profiles.AIProfile(args.model, args.base_url, args.api_key_env))
+                store.add(args.name, ai_profiles.AIProfile(args.model, args.base_url, args.api_key_env, args.provider))
                 print("AI profile saved.")
             elif args.profile_action == "list":
                 print("\n".join(store.names()))
             elif args.profile_action == "show":
                 profile = store.get(args.name)
-                print(f"Model: {profile.model}\nEndpoint: {profile.base_url}\n"
+                print(f"Provider: {profile.provider}\nModel: {profile.model}\nEndpoint: {profile.base_url}\n"
                       f"API key environment variable: {profile.api_key_env or '(none)'}")
             else:
                 store.remove(args.name)
@@ -76,9 +79,9 @@ def main(argv=None):
             return 1
 
     if args.command in ("ai", "ai-models", "ai-chat"):
-        if args.profile is not None and (args.base_url is not None or args.api_key_env is not None
+        if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
-            parser.error("--profile cannot be combined with --model, --base-url or --api-key-env")
+            parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
         if args.command in ("ai", "ai-chat") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
@@ -86,13 +89,12 @@ def main(argv=None):
             return 2
         try:
             profile = ai_profiles.ProfileStore().get(args.profile) if args.profile is not None else None
-            options = dict(
-                base_url=profile.base_url if profile else (args.base_url if args.base_url is not None else ai_gateway.DEFAULT_BASE_URL),
-                api_key_env=profile.api_key_env if profile else args.api_key_env,
-                timeout=args.timeout,
-            )
+            provider = profile.provider if profile else (args.provider or ai_providers.COMPATIBLE)
+            key_env = profile.api_key_env if profile else args.api_key_env
+            base_url = ai_providers.resolve_endpoint(provider, profile.base_url if profile else args.base_url, key_env)
+            options = dict(base_url=base_url, api_key_env=key_env, timeout=args.timeout)
             if args.command == "ai-models":
-                names = ai_gateway.list_models(**options)
+                names = ai_providers.list_models(provider, **options)
                 if names:
                     print("\n".join(names))
                 else:
@@ -101,22 +103,22 @@ def main(argv=None):
                 conversation = ai_conversation.Conversation(
                     profile.model if profile else args.model, max_tokens=args.max_tokens,
                     history_turns=args.history_turns, stream=args.stream,
-                    profile_name=args.profile, **options,
+                    profile_name=args.profile, provider=provider, **options,
                 )
                 return ai_conversation.run(conversation)
             else:
                 model = profile.model if profile else args.model
                 if args.stream:
                     try:
-                        result = ai_gateway.stream_response(
-                            model, [{"role": "user", "content": args.prompt}],
+                        result = ai_providers.stream_response(
+                            provider, model, [{"role": "user", "content": args.prompt}],
                             on_text=lambda text: print(text, end="", flush=True),
                             max_tokens=args.max_tokens, **options,
                         )
                     finally:
                         print(flush=True)
                 else:
-                    result = ai_gateway.chat_response(model, args.prompt,
+                    result = ai_providers.chat_response(provider, model, args.prompt,
                                                       max_tokens=args.max_tokens, **options)
                     print(result.text)
                 if result.truncated:

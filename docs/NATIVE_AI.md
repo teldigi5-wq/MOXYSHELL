@@ -71,6 +71,38 @@ Some providers or models reject the legacy parameter; use a compatible model.
 Real provider compatibility is subject to testing, and cloud API calls can
 incur charges under the user's provider account.
 
+## Dedicated OpenAI Responses provider
+
+The default `compatible` provider remains unchanged (including Ollama).
+An explicit `--provider openai` selects the official Responses API at
+`https://api.openai.com/v1`. It requires an explicitly named API key
+environment variable and an accessible model ID. Do not put the key value
+in command arguments, URLs, profiles, logs, or source code. A ChatGPT
+subscription is not an API credential. API usage may incur provider charges.
+
+```bash
+moxyshell ai-models --provider openai --api-key-env OPENAI_API_KEY
+moxyshell ai-profile add openai-cloud --provider openai --model YOUR_MODEL --api-key-env OPENAI_API_KEY
+moxyshell ai --profile openai-cloud "Explain binary search."
+moxyshell ai-chat --profile openai-cloud
+```
+
+Replace `YOUR_MODEL` with a text-capable Responses model available to your
+API account. The dedicated adapter does not accept alternative endpoint URLs,
+uses the Responses API `max_output_tokens` option and requests `store: false`.
+It sends only explicit prompt/conversation text, requests no tools and does
+not use remote conversation IDs. Requesting no response storage does not
+guarantee that the provider retains no abuse-monitoring or other logs.
+Only completed text/refusal messages or token-limit partial text are supported;
+reasoning metadata is ignored, tool outputs are rejected, and incomplete turns
+are not retained. This adapter is initially buffered only; do not use
+`--stream` with it. Switching to it from streaming chat is rejected without
+changing the old target; start chat without streaming to select it.
+Model listing uses the existing `/models` endpoint and does not establish
+chat compatibility for every model. No live API account was used in tests.
+
+Official reference: https://developers.openai.com/api/reference/resources/responses/methods/create
+
 ## Saved endpoint profiles
 
 Create a profile explicitly (no network request is made):
@@ -87,9 +119,10 @@ Use a model actually advertised by your endpoint. For a remote compatible
 provider, supply `--base-url https://YOUR_ENDPOINT/v1` and, if needed,
 `--api-key-env YOUR_API_KEY_ENV` when adding the profile. Set the actual key
 in that environment variable separately. Never put secrets in the model ID,
-URL, or profile name. The JSON file records endpoint/model and the optional
+URL, or profile name. The JSON file records provider/endpoint/model and the optional
 environment variable name, not its value; it is not encrypted. Profiles
-are stored under `~/.moxyshell/ai-profiles/`. No profile is selected
+are stored under `~/.moxyshell/ai-profiles/`. Existing compatible profiles remain
+version 1; dedicated provider profiles use version 2. No profile is selected
 automatically, and saving/listing/showing profiles never contacts a provider.
 To change a profile, explicitly remove it using `ai-profile remove NAME`
 before adding a replacement. Profile options cannot be combined with a
@@ -137,7 +170,7 @@ may retain its own logs. No AI output is executed as a shell command.
 
 ## Live response streaming
 
-Use `--stream` on either one-shot or interactive chat:
+Use `--stream` on either one-shot or interactive chat with the compatible provider:
 
 ```bash
 moxyshell ai --profile coder --stream --timeout 120 "Explain binary search."

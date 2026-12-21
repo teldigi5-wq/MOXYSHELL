@@ -201,3 +201,9 @@ explicit reset. Only the selected endpoint receives these messages. Optional SSE
 bounded incremental terminal output with validated completion markers and no
 retention of incomplete turns. Explicit in-session model/profile switches clear the
 retained context and replace endpoint credentials before any subsequent request. See [Native mode and AI](NATIVE_AI.md).
+
+The provider dispatcher retains the compatible chat-completions adapter and
+adds an explicitly selected OpenAI Responses adapter (buffered text only,
+fixed official HTTPS endpoint, explicit key reference, no tools or remote
+conversation IDs). Compatible profile files remain version 1; provider-specific
+profiles use version 2.
