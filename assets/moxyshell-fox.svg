@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 156" role="img" aria-labelledby="title desc">
+  <title id="title">MOXYSHELL Fox</title>
+  <desc id="desc">The original MOXYSHELL geometric orange fox emblem, with golden ears, cream muzzle, and dark eyes.</desc>
+  <polygon fill="#FF8D42" points="0,0 55,45 110,0 110,100 55,156 0,100"/>
+  <polygon fill="#FFD078" points="0,0 55,45 14,64"/>
+  <polygon fill="#FFD078" points="110,0 55,45 96,64"/>
+  <polygon fill="#FFF2D5" points="0,100 55,75 110,100 55,156"/>
+  <polygon fill="#171719" points="18,70 41,81 23,89"/>
+  <polygon fill="#171719" points="92,70 69,81 87,89"/>
+  <polygon fill="#171719" points="43,115 67,115 55,129"/>
+</svg>

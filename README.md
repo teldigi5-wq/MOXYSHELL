@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/moxyshell-fox.svg" alt="MOXYSHELL geometric fox mascot" width="150" />
+
 # MOXYSHELL
 
 ### Explore. Execute. Evolve.

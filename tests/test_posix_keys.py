@@ -1,4 +1,5 @@
 import os
+import sys
 import unittest
 
 from collections import deque
@@ -7,6 +8,28 @@ from moxyshell.ui.posix_keys import PosixKeyReader
 
 
 class PosixKeyReaderTests(unittest.TestCase):
+
+    def assert_terminal_restored(self, before, after):
+
+        if sys.platform == "darwin":
+
+            import termios
+
+            # macOS PTYs may toggle the transient PENDIN (retype
+            # pending input) bit after tcsetattr. All persistent
+            # terminal attributes must still be restored exactly.
+            mask = getattr(termios, "PENDIN", 0x20000000)
+
+            self.assertEqual(before[:3], after[:3])
+            self.assertEqual(
+                before[3] & ~mask,
+                after[3] & ~mask
+            )
+            self.assertEqual(before[4:], after[4:])
+
+        else:
+
+            self.assertEqual(before, after)
 
     def reader(self, data):
 
@@ -281,7 +304,7 @@ class PosixKeyReaderTests(unittest.TestCase):
 
             after = termios.tcgetattr(slave)
 
-            self.assertEqual(before, after)
+            self.assert_terminal_restored(before, after)
 
         finally:
 
@@ -313,7 +336,7 @@ class PosixKeyReaderTests(unittest.TestCase):
 
             after = termios.tcgetattr(slave)
 
-            self.assertEqual(before, after)
+            self.assert_terminal_restored(before, after)
 
         finally:
 
