@@ -1,5 +1,8 @@
 
+import os
 from textwrap import wrap
+
+from moxyshell.services.system_info import HostInfo
 
 from moxyshell.ui.themes import ThemeManager
 from moxyshell.ui.foxmark import render_fox
@@ -133,34 +136,49 @@ class StartupBanner:
         )
 
         add(
-            f"Version  : {version}",
+            f"Version   : {version}",
             palette.foreground
         )
 
         add(
-            f"Commands : {command_count} available",
+            f"Commands  : {command_count} available",
             palette.foreground
         )
 
         add(
-            f"Theme    : {palette.title}",
+            f"Theme     : {palette.title}",
             palette.foreground
         )
 
         add(
-            "Mode     : Virtual / Offline",
+            "Mode      : Virtual / Offline",
             palette.foreground
         )
+
+        if os.environ.get("MOXYSHELL_HIDE_HOST_INFO") != "1":
+
+            lines.append("")
+
+            for label, value in HostInfo.detect().rows():
+                add(f"{label:<10}: {value}", palette.foreground)
+
+            capability = (
+                "Truecolor" if renderer.color_supported else "Plain text"
+            )
+            add(
+                f"Terminal  : {capability}",
+                palette.foreground
+            )
 
         lines.append("")
 
         add(
-            "MoxyAI   : Local simulation ready",
+            "MoxyAI    : Local simulation ready",
             palette.success
         )
 
         add(
-            "MozKit   : Workspace presets ready",
+            "MozKit    : Workspace presets ready",
             palette.success
         )
 

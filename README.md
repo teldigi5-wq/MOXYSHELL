@@ -53,6 +53,7 @@ shell. Its filesystem and download operations are virtual.
 - Interactive line editing
 - Windows and POSIX keyboard backends
 - Narrow-terminal rendering support
+- Read-only host OS, architecture, Python runtime and logical CPU information
 
 ### MoxyAI
 
@@ -347,6 +348,7 @@ environment and repeats the complete regression suite.
 
 - [Complete command reference](docs/COMMANDS.md)
 - [System architecture](docs/ARCHITECTURE.md)
+- [Production-readiness roadmap](docs/PRODUCTION_READINESS.md)
 - [MozKit documentation](docs/MOZKIT.md)
 - [Contribution guidelines](CONTRIBUTING.md)
 
@@ -359,6 +361,12 @@ MOXYSHELL is an educational virtual terminal environment.
 - MozKit provisions virtual workspaces.
 - Mathematical expressions are evaluated through a
   restricted calculation engine.
+
+The startup banner displays platform and runtime information locally. Set
+`MOXYSHELL_HIDE_HOST_INFO=1` before launch to hide these fields. It does not
+display the host username, hostname, IP address or environment variables.
+The reported CPU architecture is the one exposed by the OS/runtime and may
+reflect emulation; Python bitness describes the interpreter.
 
 Manual workspace persistence stores unencrypted JSON in
 `~/.moxyshell/state.json`. Conversation memory and command
@@ -381,7 +389,7 @@ history are not persisted.
 - [x] Installable Python package
 - [x] Independent Windows wheel installation
 - [x] Automated package installation CI
-- [ ] Public release
+- [x] Public v0.1.0 alpha release
 
 ## License
 
