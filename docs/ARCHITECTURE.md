@@ -199,4 +199,5 @@ invoke tools or execute model output. The opt-in `ai-chat` command adds bounded,
 process-local user/assistant message pairs, with oldest-pair eviction and an
 explicit reset. Only the selected endpoint receives these messages. Optional SSE streaming adds
 bounded incremental terminal output with validated completion markers and no
-retention of incomplete turns. See [Native mode and AI](NATIVE_AI.md).
+retention of incomplete turns. Explicit in-session model/profile switches clear the
+retained context and replace endpoint credentials before any subsequent request. See [Native mode and AI](NATIVE_AI.md).

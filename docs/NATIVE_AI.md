@@ -117,10 +117,22 @@ Responses are text-only. The default still waits for a complete reply.
 Local chat controls:
 
 - `/help`: show chat controls.
+- `/models`: explicitly request model IDs from the current endpoint (network).
+- `/profiles`: list locally saved profiles (offline).
+- `/switch NAME`: select a saved profile, including its endpoint and optional key variable name.
+- `/model ID`: select a model ID on the current endpoint, retaining its credential configuration.
+- `/info`: display active settings; no key value is printed.
+- `/status`: display retained turn count and character count (not token usage).
+- `//TEXT`: send a prompt beginning with a literal slash; unknown single-slash controls are kept local.
 - `/reset`: clear in-memory context (does not erase provider logs or console scrollback).
 - `/exit`: leave chat; Ctrl+C also ends the session.
 
-No transcript is saved by MOXYSHELL; terminal software or the chosen provider
+Every successful model or profile switch, even to the same target, clears retained
+conversation context. A failed switch leaves the old configuration and context
+unchanged. Switching itself makes no network request. Saved profile files are not
+changed, and timeout, output and history limits and streaming mode remain the
+same during the session. Subsequent explicit prompts use the displayed endpoint.
+A provider may reject an unadvertised model.\n\nNo transcript is saved by MOXYSHELL; terminal software or the chosen provider
 may retain its own logs. No AI output is executed as a shell command.
 
 ## Live response streaming

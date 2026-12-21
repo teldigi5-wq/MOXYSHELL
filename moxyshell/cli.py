@@ -100,7 +100,8 @@ def main(argv=None):
             elif args.command == "ai-chat":
                 conversation = ai_conversation.Conversation(
                     profile.model if profile else args.model, max_tokens=args.max_tokens,
-                    history_turns=args.history_turns, stream=args.stream, **options,
+                    history_turns=args.history_turns, stream=args.stream,
+                    profile_name=args.profile, **options,
                 )
                 return ai_conversation.run(conversation)
             else:
