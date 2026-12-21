@@ -173,7 +173,8 @@ Discover available models with `moxyshell ai-models`, then use
 compatible endpoint. Save an explicit endpoint/model with `moxyshell ai-profile add`,
 and inspect offline resource diagnostics with `moxyshell doctor`.
 Use `moxyshell ai-chat --profile PROFILE_NAME` for an interactive, bounded
-in-memory conversation. AI responses remain text-only.
+in-memory conversation. Add `--stream` for live SSE text output on compatible providers.
+AI responses remain text-only.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the

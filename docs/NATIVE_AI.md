@@ -65,8 +65,8 @@ this endpoint; an explicit model ID can still be used for chat.
 
 Replace the model with one your provider supports. The first adapter supports
 the OpenAI-compatible chat completions JSON subset, including text responses
-and the `max_tokens` parameter. Providers with other formats, streaming, function calls and automatic execution
-are not supported. Interactive text conversations use the same adapter.
+and the `max_tokens` parameter. Providers with other formats, function calls and automatic execution
+are not supported. SSE streaming is available as an explicit option. Interactive text conversations use the same adapter.
 Some providers or models reject the legacy parameter; use a compatible model.
 Real provider compatibility is subject to testing, and cloud API calls can
 incur charges under the user's provider account.
@@ -112,7 +112,7 @@ zero disables retention. The aggregate message text is capped at 32,768
 Unicode code points (not a model-specific token budget); older complete
 pairs are dropped to fit. Providers may have lower context limits.
 Failed, empty, truncated and oversized turns are not retained.
-Responses are text-only and not streamed yet.
+Responses are text-only. The default still waits for a complete reply.
 
 Local chat controls:
 
@@ -122,6 +122,30 @@ Local chat controls:
 
 No transcript is saved by MOXYSHELL; terminal software or the chosen provider
 may retain its own logs. No AI output is executed as a shell command.
+
+## Live response streaming
+
+Use `--stream` on either one-shot or interactive chat:
+
+```bash
+moxyshell ai --profile coder --stream --timeout 120 "Explain binary search."
+moxyshell ai-chat --profile coder --stream --timeout 120
+```
+
+The selected provider must support OpenAI-compatible server-sent events
+(SSE), with a text choice, finish reason (`stop` or `length`), and
+`[DONE]` marker. There is no automatic retry or buffered fallback.
+Only sanitized content deltas are displayed; reasoning metadata and usage
+metadata are not shown, and tool calls are not supported.
+Stream framing counts toward the 1 MiB response byte limit, with additional
+64 KiB line and 128 KiB event limits. The provider may enforce smaller
+limits. Output appears as chunks arrive rather than after the entire reply.
+A truncated, cancelled, invalid or disconnected response is not added to
+conversation context. During a streamed chat response Ctrl+C closes the
+client response and returns to the prompt; Ctrl+C at the chat prompt exits.
+This does not guarantee cancellation of inference on the remote provider.
+One-shot Ctrl+C exits with status 130. Timeouts remain per socket operation,
+not absolute request deadlines.
 
 ## Offline diagnostics
 
@@ -152,7 +176,7 @@ idle resource usage, and do not contact an AI provider.
   accepts 1–8,192. The provider may enforce a lower limit. When it reports
   `finish_reason: length`, a warning is written to stderr; the partial text
   remains on stdout. Discovery accepts at most 1,000 model entries.
-  Default network timeout is
+  For streaming, framing counts toward the 1 MiB response limit.\n  Default network timeout is
   30 seconds per socket operation (not an absolute wall-clock deadline).
 - Response text is printed after filtering terminal control characters.
   It may still contain misleading content. It is not interpreted as code.
