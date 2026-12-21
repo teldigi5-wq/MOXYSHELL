@@ -196,6 +196,8 @@ and AI-estimated risk without executing anything.
 
 For optional local audit metadata, add `--audit` to `ai-action`. Use `moxyshell ai-audit --limit 20` to review recent approved actions offline. Audit records do not contain prompts, paths, API keys or results.
 
+For explicit read-only filesystem scopes, use `ai-action --workspace PATH --directory RELATIVE_PATH`. The workspace and subdirectory are selected by the user, checked locally and never added to the AI prompt. They are shown before approval; traversal, linked directories and reparse points are rejected. This is a path safety policy, not an OS sandbox.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

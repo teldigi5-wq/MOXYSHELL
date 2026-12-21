@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -33,6 +33,8 @@ def main(argv=None):
             command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
     action.add_argument("--audit", action="store_true", help="record approved action metadata locally")
+    action.add_argument("--workspace", help="explicit local workspace root for read-only filesystem actions")
+    action.add_argument("--directory", help="relative directory within --workspace (default: .)")
     action.add_argument("prompt", help="describe a read-only task; only the prompt and action catalog are sent")
     suggest.add_argument("prompt", help="describe the task; only this text and OS/shell family are sent")
     suggest.add_argument("--target", choices=tuple(ai_suggest.TARGETS), help="override the detected shell target")
@@ -107,7 +109,12 @@ def main(argv=None):
         if args.command == "ai-action" and not native.interactive_terminal():
             print("AI actions require an interactive terminal.", file=sys.stderr)
             return 2
+        if args.command == "ai-action" and args.directory is not None and args.workspace is None:
+            parser.error("--directory requires --workspace")
         try:
+            scope = None
+            if args.command == "ai-action" and args.workspace is not None:
+                scope = workspace_scope.WorkspaceScope.prepare(args.workspace, args.directory if args.directory is not None else ".")
             profile = ai_profiles.ProfileStore().get(args.profile) if args.profile is not None else None
             provider = profile.provider if profile else (args.provider or ai_providers.COMPATIBLE)
             key_env = profile.api_key_env if profile else args.api_key_env
@@ -121,8 +128,8 @@ def main(argv=None):
                     print("No models advertised by the endpoint.", file=sys.stderr)
             elif args.command == "ai-action":
                 model = profile.model if profile else args.model
-                selected = ai_actions.choose(provider, model, args.prompt, max_tokens=args.max_tokens, **options)
-                return ai_actions.run(selected, audit=ai_audit.AuditStore() if args.audit else None)
+                selected = ai_actions.choose(provider, model, args.prompt, workspace_only=scope is not None, max_tokens=args.max_tokens, **options)
+                return ai_actions.run(selected, audit=ai_audit.AuditStore() if args.audit else None, scope=scope)
             elif args.command == "ai-suggest":
                 try:
                     target = args.target or ai_suggest.detect_target()

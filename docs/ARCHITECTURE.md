@@ -234,3 +234,7 @@ The `ai-action` subcommand uses the established provider dispatcher to choose on
 ## Opt-in local action auditing
 
 The `ai-action --audit` switch records an approval row before executing a supported operation and updates the row with completed, failed or interrupted status. The SQLite transaction commits before dispatch, and an unavailable approval store prevents execution. A failed completion update does not cause a retry. The metadata-only store retains the newest 500 approvals and exposes an offline read-only viewer. A pending approval does not prove execution or completion. This is a local troubleshooting record, not a tamper-evident or comprehensive audit system.
+
+## Explicit workspace path policy
+
+For scoped read-only actions, user-supplied workspace and relative directory arguments are validated independently of the model. The root is canonicalized and ordinary directory components are checked for symlinks/reparse points, relative-path ambiguity and traversal. Directory identities are captured before the provider request and checked again before preview and execution. The model receives a restricted action catalog, never the selected path. This is a best-effort path policy for fixed read-only operations, not a race-free confinement mechanism, mount boundary or OS sandbox.
