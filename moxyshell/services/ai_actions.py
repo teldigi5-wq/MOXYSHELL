@@ -74,7 +74,7 @@ def execute(action, directory):
     raise gateway.AIError("Unsupported local action")
 
 
-def run(action):
+def run(action, *, audit=None):
     if action is None:
         print("No supported action proposed. Nothing executed.")
         return 0
@@ -88,13 +88,32 @@ def run(action):
         if directory is not None:
             print("Scope: " + ascii(str(directory)))
         print("Read-only built-in operation. Results remain local; no shell command runs.")
-        if input("Type RUN to approve this exact action: ") != "RUN":
+        if audit is not None:
+            print("Audit: local action metadata will be recorded after approval.")
+        try:
+            approval = input("Type RUN to approve this exact action: ")
+        except EOFError:
+            approval = None
+        if approval != "RUN":
             print("Cancelled. Nothing executed.")
             return 0
-        print(execute(action, directory))
-        return 0
-    except EOFError:
-        print("Cancelled. Nothing executed.")
+        record_id = audit.start(action) if audit is not None else None
+        try:
+            result = execute(action, directory)
+        except (Exception, KeyboardInterrupt) as error:
+            if audit is not None:
+                try:
+                    audit.finish(record_id, "interrupted" if isinstance(error, KeyboardInterrupt) else "failed")
+                except gateway.AIError:
+                    print("Audit warning: action outcome could not be recorded.", file=sys.stderr)
+            raise
+        if audit is not None:
+            try:
+                audit.finish(record_id, "completed")
+            except gateway.AIError:
+                print(result)
+                raise gateway.AIError("Action completed, but audit completion could not be recorded; do not retry automatically") from None
+        print(result)
         return 0
     except OSError:
         raise gateway.AIError("Local action could not be completed") from None

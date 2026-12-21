@@ -406,3 +406,14 @@ The selected endpoint receives the user prompt and a fixed action catalog, not t
 MOXYSHELL displays its own operation description and local scope before asking for the exact input `RUN`. Any other input or EOF cancels, and Ctrl+C interrupts. Non-interactive use is rejected before making an AI request. There is no `--yes` or streaming mode. All actions run through fixed Python APIs at the current user's permissions. Results are displayed locally, not returned to the model.
 
 The catalog supports disk usage of the filesystem containing the current directory, up to 100 immediate directory entry names (not recursive, no file contents; names escaped for terminal safety), and OS identifier/Python version/logical CPU count. Filesystem probes may block on inaccessible or slow mounts; the AI request timeout does not cover local filesystem operations. This is not a security sandbox or a general command execution mechanism. Changes, arbitrary shell execution and automatic retries are not supported.
+
+## Optional local action audit
+
+```bash
+moxyshell ai-action --profile PROFILE_NAME --audit "Show free disk space on this volume"
+moxyshell ai-audit --limit 20
+```
+
+Audit is off by default. When enabled, explicit approval must be recorded before the built-in operation runs. Cancellation and refused proposals do not create records. Each approved operation records a random identifier, UTC approval time, allowlisted action name, outcome and completion time. No prompt, provider, model, credential, path, output or error details are stored. The fixed local SQLite file is `~/.moxyshell/ai-actions.sqlite3`; only the latest 500 approval records are retained, and the viewer reads 1–100 records without contacting a provider or creating a database. A record still marked approved means its final outcome is unknown (e.g., a crash). If final recording fails, the action is not retried automatically. A filesystem probe may still block; auditing does not impose an execution timeout.
+
+The database is unencrypted and is not tamper-proof, a compliance-grade audit trail, or a complete history. On POSIX, the new database is created with owner-only permissions; on Windows it inherits home-directory permissions. Local users and administrators with filesystem access may read or change the log. To remove audit data, close MOXYSHELL processes first and delete the database locally; this does not guarantee secure erasure.

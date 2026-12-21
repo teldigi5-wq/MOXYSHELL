@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -32,6 +32,7 @@ def main(argv=None):
         if command in (ai, chat):
             command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    action.add_argument("--audit", action="store_true", help="record approved action metadata locally")
     action.add_argument("prompt", help="describe a read-only task; only the prompt and action catalog are sent")
     suggest.add_argument("prompt", help="describe the task; only this text and OS/shell family are sent")
     suggest.add_argument("--target", choices=tuple(ai_suggest.TARGETS), help="override the detected shell target")
@@ -54,11 +55,21 @@ def main(argv=None):
     profile_commands.add_parser("list")
     profile_commands.add_parser("show").add_argument("name")
     profile_commands.add_parser("remove").add_argument("name")
+    audit = commands.add_parser("ai-audit", help="view local AI action audit metadata without network access")
+    audit.add_argument("--limit", type=int, default=20, help="number of recent records (1–100)")
     commands.add_parser("doctor", help="show offline host and process diagnostics")
     args = parser.parse_args(argv)
 
     if args.command and (args.virtual or args.native):
         parser.error("Use subcommands without a shell mode flag")
+
+    if args.command == "ai-audit":
+        try:
+            print(ai_audit.render(ai_audit.AuditStore().recent(args.limit)))
+            return 0
+        except ai_gateway.AIError as error:
+            print(f"Audit error: {error}", file=sys.stderr)
+            return 1
 
     if args.command == "doctor":
         print(doctor.report())
@@ -111,7 +122,7 @@ def main(argv=None):
             elif args.command == "ai-action":
                 model = profile.model if profile else args.model
                 selected = ai_actions.choose(provider, model, args.prompt, max_tokens=args.max_tokens, **options)
-                return ai_actions.run(selected)
+                return ai_actions.run(selected, audit=ai_audit.AuditStore() if args.audit else None)
             elif args.command == "ai-suggest":
                 try:
                     target = args.target or ai_suggest.detect_target()

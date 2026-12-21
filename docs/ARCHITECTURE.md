@@ -230,3 +230,7 @@ approval mechanism in this stage.
 ## Approval-controlled AI actions
 
 The `ai-action` subcommand uses the established provider dispatcher to choose one identifier from a small read-only catalog. A strict JSON validator rejects arbitrary commands, parameters, paths and unknown actions. The interactive local approval stage displays a fixed description and scope, then accepts only exact `RUN` input. Execution dispatches to Python filesystem/runtime APIs, with no shell invocation or subprocess creation. The local result is never sent back to the provider. This deliberately separates model selection from execution and is not a sandbox or a general-purpose autonomous agent.
+
+## Opt-in local action auditing
+
+The `ai-action --audit` switch records an approval row before executing a supported operation and updates the row with completed, failed or interrupted status. The SQLite transaction commits before dispatch, and an unavailable approval store prevents execution. A failed completion update does not cause a retry. The metadata-only store retains the newest 500 approvals and exposes an offline read-only viewer. A pending approval does not prove execution or completion. This is a local troubleshooting record, not a tamper-evident or comprehensive audit system.
