@@ -168,6 +168,10 @@ MOXYSHELL is not currently published to PyPI.
 
 ## Native mode and AI (unreleased development)
 
+Discover available models with `moxyshell ai-models`, then use
+`moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a
+compatible endpoint. AI responses remain text-only.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

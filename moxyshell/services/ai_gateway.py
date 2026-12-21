@@ -3,6 +3,7 @@
 import ipaddress
 import json
 import os
+from dataclasses import dataclass
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -14,6 +15,15 @@ DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_PROMPT_CHARS = 32_768
 MAX_MODEL_CHARS = 256
+MAX_MODELS = 1000
+DEFAULT_MAX_TOKENS = 2048
+MAX_OUTPUT_TOKENS = 8192
+
+
+@dataclass(frozen=True)
+class ChatResult:
+    text: str
+    truncated: bool = False
 
 
 class AIError(ValueError):
@@ -26,7 +36,7 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def endpoint_url(base_url):
+def endpoint_url(base_url, *, resource="chat/completions"):
     if not isinstance(base_url, str) or any(
         ord(char) <= 32 or ord(char) == 127 for char in base_url
     ):
@@ -50,7 +60,9 @@ def endpoint_url(base_url):
             loopback = host.lower() == "localhost"
         if not loopback:
             raise AIError("Remote AI endpoints require HTTPS")
-    return base_url.rstrip("/") + "/chat/completions"
+    if resource not in ("chat/completions", "models"):
+        raise AIError("Unsupported AI endpoint resource")
+    return base_url.rstrip("/") + "/" + resource
 
 
 def terminal_text(value):
@@ -62,14 +74,17 @@ def terminal_text(value):
     )
 
 
-def chat(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None, timeout=30):
-    if not isinstance(model, str) or not model.strip() or len(model) > MAX_MODEL_CHARS:
-        raise AIError("Provide a valid model name")
-    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
-        raise AIError(f"Provide a prompt of 1–{MAX_PROMPT_CHARS} characters")
+def _valid_model(model):
+    return (
+        isinstance(model, str) and 0 < len(model) <= MAX_MODEL_CHARS
+        and model == model.strip() and model.isprintable()
+    )
+
+
+def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None):
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
         raise AIError("AI timeout must be between 1 and 120 seconds")
-    url = endpoint_url(base_url)
+    url = endpoint_url(base_url, resource=resource)
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if api_key_env:
         try:
@@ -79,13 +94,11 @@ def chat(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None, timeout=
         if not key or not key.isascii() or any(ord(c) < 33 or ord(c) > 126 for c in key):
             raise AIError("Requested API key is missing or invalid")
         headers["Authorization"] = "Bearer " + key
-    body = json.dumps({
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "stream": False,
-        "max_tokens": 2048,
-    }, ensure_ascii=True).encode("utf-8")
-    request = Request(url, data=body, headers=headers, method="POST")
+    data = None if body is None else json.dumps(
+        body, ensure_ascii=True
+    ).encode("utf-8")
+    request = Request(url, data=data, headers=headers,
+                      method="GET" if body is None else "POST")
     opener = build_opener(ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(request, timeout=timeout) as response:
@@ -98,10 +111,61 @@ def chat(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None, timeout=
     if len(data) > MAX_RESPONSE_BYTES:
         raise AIError("AI response exceeded the size limit")
     try:
-        result = json.loads(data)
-        message = result["choices"][0]["message"]["content"]
-    except (ValueError, KeyError, IndexError, TypeError, RecursionError):
+        return json.loads(data)
+    except (ValueError, RecursionError):
+        raise AIError("AI endpoint returned an unsupported response") from None
+
+
+def list_models(*, base_url=DEFAULT_BASE_URL, api_key_env=None, timeout=30):
+    """List IDs advertised by the selected compatible endpoint; no prompt is sent."""
+    result = _request_json(base_url, "models", api_key_env=api_key_env, timeout=timeout)
+    if not isinstance(result, dict) or not isinstance(result.get("data"), list):
+        raise AIError("AI endpoint returned an unsupported model list")
+    entries = result["data"]
+    if len(entries) > MAX_MODELS:
+        raise AIError("AI model list exceeded the entry limit")
+    names = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or not _valid_model(entry.get("id")):
+            raise AIError("AI endpoint returned an invalid model ID")
+        names.add(entry["id"])
+    return tuple(sorted(names))
+
+
+def chat_response(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
+                  timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+    if not _valid_model(model):
+        raise AIError("Provide a valid model name")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
+        raise AIError(f"Provide a prompt of 1–{MAX_PROMPT_CHARS} characters")
+    if type(max_tokens) is not int or not 1 <= max_tokens <= MAX_OUTPUT_TOKENS:
+        raise AIError(f"AI output token limit must be between 1 and {MAX_OUTPUT_TOKENS}")
+    result = _request_json(
+        base_url, "chat/completions", api_key_env=api_key_env, timeout=timeout,
+        body={
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+            "max_tokens": max_tokens,
+        },
+    )
+    try:
+        choice = result["choices"][0]
+        message = choice["message"]["content"]
+        truncated = choice.get("finish_reason") == "length"
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise AIError("AI endpoint returned an unsupported response") from None
     if not isinstance(message, str):
+        if message is None and truncated:
+            return ChatResult("", True)
         raise AIError("AI endpoint did not return text")
-    return terminal_text(message)
+    return ChatResult(terminal_text(message), truncated)
+
+
+def chat(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
+         timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+    """Compatibility wrapper for callers that only need the response text."""
+    return chat_response(
+        model, prompt, base_url=base_url, api_key_env=api_key_env,
+        timeout=timeout, max_tokens=max_tokens,
+    ).text
