@@ -233,6 +233,36 @@ Official references:
 - https://platform.claude.com/docs/en/api/messages/create
 - https://platform.claude.com/docs/en/api/models/list
 
+## AI command suggestions (preview only)
+
+Ask for an operating-system command in natural language:
+
+```bash
+moxyshell ai-suggest --profile PROFILE_NAME "List Python files in the current directory."
+moxyshell ai-suggest --profile PROFILE_NAME --target linux-bash "Show available disk space."
+```
+
+Replace `PROFILE_NAME` with a saved profile. The same explicitly selected
+provider/model/key options as `ai` are supported. The preview uses a
+buffered request, even when the provider normally supports streaming.
+Use `--target` to specify a shell for another system: `windows-powershell`,
+`linux-bash`, `linux-sh`, `macos-zsh` or `macos-sh`. Otherwise the
+detected native shell family is used. No actual executable path,
+current directory, environment data, local files or history is sent;
+the request contains the explicit task, target OS/shell and formatting
+instructions. Avoid entering secrets or private content, especially
+when using a cloud endpoint.
+
+A valid response contains one single-line command (or null), a single-line
+explanation and a model-estimated risk label. The preview refuses malformed,
+oversized, truncated, multi-line or nonprintable suggestions. The
+model is asked to prefer non-destructive commands, but these constraints
+are **not a shell syntax validator, risk classifier, sandbox or guarantee
+of safety**. A syntactically acceptable line may contain multiple operations.
+Inspect every suggestion and its effects before manually choosing to use it.
+No command will be executed by this subcommand, no output will be captured
+from the shell and no proposed command is persisted by MOXYSHELL.
+
 ## Saved endpoint profiles
 
 Create a profile explicitly (no network request is made):
@@ -362,3 +392,38 @@ idle resource usage, and do not contact an AI provider.
 
 The existing default launch remains `moxyshell` (or `moxyshell --virtual`).
 Development changes should be tested before publishing a new release.
+
+## Approval-controlled AI actions
+
+```bash
+moxyshell ai-action --profile PROFILE_NAME "Show free disk space on this volume"
+moxyshell ai-action --profile PROFILE_NAME "List the immediate entries in the current directory"
+moxyshell ai-action --profile PROFILE_NAME "Show Python version and logical CPU count"
+```
+
+The selected endpoint receives the user prompt and a fixed action catalog, not the current directory, file names or contents, host diagnostics, chat history or output. The user should not include sensitive material in the prompt. The model returns a single action identifier or null; invalid, extra-field, unsupported or truncated responses fail closed. There is no free-form command, argument or path interpretation.
+
+MOXYSHELL displays its own operation description and local scope before asking for the exact input `RUN`. Any other input or EOF cancels, and Ctrl+C interrupts. Non-interactive use is rejected before making an AI request. There is no `--yes` or streaming mode. All actions run through fixed Python APIs at the current user's permissions. Results are displayed locally, not returned to the model.
+
+The catalog supports disk usage of the filesystem containing the current directory, up to 100 immediate directory entry names (not recursive, no file contents; names escaped for terminal safety), and OS identifier/Python version/logical CPU count. Filesystem probes may block on inaccessible or slow mounts; the AI request timeout does not cover local filesystem operations. This is not a security sandbox or a general command execution mechanism. Changes, arbitrary shell execution and automatic retries are not supported.
+
+## Optional local action audit
+
+```bash
+moxyshell ai-action --profile PROFILE_NAME --audit "Show free disk space on this volume"
+moxyshell ai-audit --limit 20
+```
+
+Audit is off by default. When enabled, explicit approval must be recorded before the built-in operation runs. Cancellation and refused proposals do not create records. Each approved operation records a random identifier, UTC approval time, allowlisted action name, outcome and completion time. No prompt, provider, model, credential, path, output or error details are stored. The fixed local SQLite file is `~/.moxyshell/ai-actions.sqlite3`; only the latest 500 approval records are retained, and the viewer reads 1–100 records without contacting a provider or creating a database. A record still marked approved means its final outcome is unknown (e.g., a crash). If final recording fails, the action is not retried automatically. A filesystem probe may still block; auditing does not impose an execution timeout.
+
+The database is unencrypted and is not tamper-proof, a compliance-grade audit trail, or a complete history. On POSIX, the new database is created with owner-only permissions; on Windows it inherits home-directory permissions. Local users and administrators with filesystem access may read or change the log. To remove audit data, close MOXYSHELL processes first and delete the database locally; this does not guarantee secure erasure.
+
+## Explicit workspace scope
+
+```bash
+moxyshell ai-action --profile PROFILE_NAME --workspace . --directory moxyshell/services "List immediate directory entries"
+```
+
+The optional `--workspace` selects an existing directory, and `--directory` selects an existing relative directory inside it (defaults to `.`). Absolute/drive-relative subpaths, parent traversal, Windows reserved or ambiguous names, symlinks and reparse points at the selected root or descendant directory components are rejected. Both slash conventions are accepted for relative paths. The canonical workspace root and selected directory are displayed before approval. The path and directory identities are checked again immediately before the operation, including after approval and audit recording. Scope validation occurs before contacting the provider. The provider receives only the prompt and the restricted filesystem action catalog, not the selected paths. In workspace mode only disk-space and immediate directory listing are available; disk usage describes the filesystem containing the directory, not the workspace's own size. No file contents are read.
+
+This is not OS-level isolation: filesystem mounts may be present inside the workspace, and a concurrent path replacement between the final check and the actual filesystem call cannot be ruled out. Use trusted local directories; filesystem operations remain subject to current user permissions and may block on slow mounts. No model-defined paths, recursive scans, writes, or arbitrary shell execution are enabled. Without these options the original current-directory behavior remains available. Optional audit records intentionally omit paths.

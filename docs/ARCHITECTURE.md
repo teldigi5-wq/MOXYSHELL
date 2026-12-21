@@ -216,3 +216,25 @@ model discovery, with explicit bearer key references and the same
 text-only boundaries. No new runtime dependency or automatic cloud
 fallback is introduced. Compatible profile files remain version 1; provider-specific
 profiles use version 2.
+
+## AI command previews
+
+The opt-in `ai-suggest` subcommand reuses the provider dispatcher for a
+bounded buffered request containing only the explicit task, target OS/shell
+family and formatting instructions. A strict JSON envelope, single-line
+printable fields and response size limits constrain presentation, not command
+semantics. It only displays text and an unverified model-estimated risk label;
+there is no execution, local-file access, command-history capture, or execution
+approval mechanism in this stage.
+
+## Approval-controlled AI actions
+
+The `ai-action` subcommand uses the established provider dispatcher to choose one identifier from a small read-only catalog. A strict JSON validator rejects arbitrary commands, parameters, paths and unknown actions. The interactive local approval stage displays a fixed description and scope, then accepts only exact `RUN` input. Execution dispatches to Python filesystem/runtime APIs, with no shell invocation or subprocess creation. The local result is never sent back to the provider. This deliberately separates model selection from execution and is not a sandbox or a general-purpose autonomous agent.
+
+## Opt-in local action auditing
+
+The `ai-action --audit` switch records an approval row before executing a supported operation and updates the row with completed, failed or interrupted status. The SQLite transaction commits before dispatch, and an unavailable approval store prevents execution. A failed completion update does not cause a retry. The metadata-only store retains the newest 500 approvals and exposes an offline read-only viewer. A pending approval does not prove execution or completion. This is a local troubleshooting record, not a tamper-evident or comprehensive audit system.
+
+## Explicit workspace path policy
+
+For scoped read-only actions, user-supplied workspace and relative directory arguments are validated independently of the model. The root is canonicalized and ordinary directory components are checked for symlinks/reparse points, relative-path ambiguity and traversal. Directory identities are captured before the provider request and checked again before preview and execution. The model receives a restricted action catalog, never the selected path. This is a best-effort path policy for fixed read-only operations, not a race-free confinement mechanism, mount boundary or OS sandbox.

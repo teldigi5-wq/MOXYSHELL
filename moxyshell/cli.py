@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -18,7 +18,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command")
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
-    for command in (ai, chat):
+    suggest = commands.add_parser("ai-suggest", help="preview an OS-aware AI command; never executes it")
+    action = commands.add_parser("ai-action", help="approve a supported read-only host action")
+    for command in (ai, chat, suggest, action):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -27,8 +29,15 @@ def main(argv=None):
         command.add_argument("--timeout", type=float, default=30)
         command.add_argument("--max-tokens", type=int, default=ai_gateway.DEFAULT_MAX_TOKENS,
                              help="requested output token limit (1–8192; default 2048)")
-        command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
+        if command in (ai, chat):
+            command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    action.add_argument("--audit", action="store_true", help="record approved action metadata locally")
+    action.add_argument("--workspace", help="explicit local workspace root for read-only filesystem actions")
+    action.add_argument("--directory", help="relative directory within --workspace (default: .)")
+    action.add_argument("prompt", help="describe a read-only task; only the prompt and action catalog are sent")
+    suggest.add_argument("prompt", help="describe the task; only this text and OS/shell family are sent")
+    suggest.add_argument("--target", choices=tuple(ai_suggest.TARGETS), help="override the detected shell target")
     chat.add_argument("--history-turns", type=int, default=ai_conversation.DEFAULT_HISTORY_TURNS,
                       help="completed turns to retain in memory (0–16; default 8)")
     models = commands.add_parser("ai-models", help="list models from a selected AI endpoint")
@@ -48,11 +57,21 @@ def main(argv=None):
     profile_commands.add_parser("list")
     profile_commands.add_parser("show").add_argument("name")
     profile_commands.add_parser("remove").add_argument("name")
+    audit = commands.add_parser("ai-audit", help="view local AI action audit metadata without network access")
+    audit.add_argument("--limit", type=int, default=20, help="number of recent records (1–100)")
     commands.add_parser("doctor", help="show offline host and process diagnostics")
     args = parser.parse_args(argv)
 
     if args.command and (args.virtual or args.native):
         parser.error("Use subcommands without a shell mode flag")
+
+    if args.command == "ai-audit":
+        try:
+            print(ai_audit.render(ai_audit.AuditStore().recent(args.limit)))
+            return 0
+        except ai_gateway.AIError as error:
+            print(f"Audit error: {error}", file=sys.stderr)
+            return 1
 
     if args.command == "doctor":
         print(doctor.report())
@@ -78,16 +97,24 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
             return 2
+        if args.command == "ai-action" and not native.interactive_terminal():
+            print("AI actions require an interactive terminal.", file=sys.stderr)
+            return 2
+        if args.command == "ai-action" and args.directory is not None and args.workspace is None:
+            parser.error("--directory requires --workspace")
         try:
+            scope = None
+            if args.command == "ai-action" and args.workspace is not None:
+                scope = workspace_scope.WorkspaceScope.prepare(args.workspace, args.directory if args.directory is not None else ".")
             profile = ai_profiles.ProfileStore().get(args.profile) if args.profile is not None else None
             provider = profile.provider if profile else (args.provider or ai_providers.COMPATIBLE)
             key_env = profile.api_key_env if profile else args.api_key_env
@@ -99,6 +126,19 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "ai-action":
+                model = profile.model if profile else args.model
+                selected = ai_actions.choose(provider, model, args.prompt, workspace_only=scope is not None, max_tokens=args.max_tokens, **options)
+                return ai_actions.run(selected, audit=ai_audit.AuditStore() if args.audit else None, scope=scope)
+            elif args.command == "ai-suggest":
+                try:
+                    target = args.target or ai_suggest.detect_target()
+                except OSError:
+                    raise ai_gateway.AIError("No supported native shell found; specify --target") from None
+                model = profile.model if profile else args.model
+                result = ai_suggest.suggest(provider, model, args.prompt, target,
+                                            max_tokens=args.max_tokens, **options)
+                print(ai_suggest.render(result, target))
             elif args.command == "ai-chat":
                 conversation = ai_conversation.Conversation(
                     profile.model if profile else args.model, max_tokens=args.max_tokens,
