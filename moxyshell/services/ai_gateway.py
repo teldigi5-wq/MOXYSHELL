@@ -15,6 +15,8 @@ from urllib.request import (
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
+ANTHROPIC_API_VERSION = "2026-10-21"
 _GEMINI_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", re.ASCII)
 USER_AGENT = "MOXYSHELL/0.1.0"  # Keep in sync with the release version.
 MAX_RESPONSE_BYTES = 1_048_576
@@ -107,16 +109,33 @@ def _gemini_url(base_url, resource):
     raise AIError("Unsupported Gemini API resource")
 
 
+def _anthropic_url(base_url, resource):
+    if base_url != ANTHROPIC_BASE_URL:
+        raise AIError("Anthropic requires its fixed official HTTPS endpoint")
+    if resource not in ("models", "messages"):
+        raise AIError("Unsupported Anthropic API resource")
+    return base_url + "/" + resource
+
+
 @contextmanager
 def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=None,
-                   accept="application/json", gemini=False):
+                   accept="application/json", gemini=False, anthropic=False):
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
         raise AIError("AI timeout must be between 1 and 120 seconds")
-    url = _gemini_url(base_url, resource) if gemini else endpoint_url(base_url, resource=resource)
-    if gemini and not api_key_env:
-        raise AIError("Gemini requires an explicit API key environment variable")
+    if gemini and anthropic:
+        raise AIError("Conflicting AI transport authentication")
+    if gemini:
+        url = _gemini_url(base_url, resource)
+    elif anthropic:
+        url = _anthropic_url(base_url, resource)
+    else:
+        url = endpoint_url(base_url, resource=resource)
+    if (gemini or anthropic) and not api_key_env:
+        raise AIError("Named cloud provider requires an explicit API key environment variable")
     headers = {"Content-Type": "application/json", "Accept": accept,
                "User-Agent": USER_AGENT}
+    if anthropic:
+        headers["anthropic-version"] = ANTHROPIC_API_VERSION
     if api_key_env:
         try:
             key = os.environ.get(api_key_env)
@@ -146,8 +165,9 @@ def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=Non
         raise AIError("Could not connect to the AI endpoint or read its response") from None
 
 
-def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None, gemini=False):
-    with _open_response(base_url, resource, api_key_env=api_key_env, timeout=timeout, body=body, gemini=gemini) as response:
+def _request_json(base_url, resource, *, api_key_env=None, timeout=30, body=None, gemini=False, anthropic=False):
+    with _open_response(base_url, resource, api_key_env=api_key_env, timeout=timeout, body=body,
+                        gemini=gemini, anthropic=anthropic) as response:
         data = response.read(MAX_RESPONSE_BYTES + 1)
     if len(data) > MAX_RESPONSE_BYTES:
         raise AIError("AI response exceeded the size limit")

@@ -210,6 +210,9 @@ Chat Completions transport with fixed official HTTPS endpoints and explicit
 key references. The Gemini adapter uses a fixed Google HTTPS endpoint,
 header-based API key authentication, native generateContent messages and
 first-page model discovery. It accepts buffered text only and rejects tool
-or non-text output. No new runtime dependency or automatic cloud fallback
-is introduced. Compatible profile files remain version 1; provider-specific
+or non-text output. The Anthropic adapter pins the official endpoint and
+API version header for buffered native Messages requests and first-page
+model discovery, with explicit bearer key references and the same
+text-only boundaries. No new runtime dependency or automatic cloud
+fallback is introduced. Compatible profile files remain version 1; provider-specific
 profiles use version 2.

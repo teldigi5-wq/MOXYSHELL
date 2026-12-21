@@ -1,14 +1,15 @@
 """Text-only provider dispatch with fixed endpoints for named cloud providers."""
 import re
 
-from moxyshell.services import ai_gateway as gateway, ai_gemini
+from moxyshell.services import ai_gateway as gateway, ai_gemini, ai_anthropic
 
 COMPATIBLE = "compatible"
 OPENAI = "openai"
 OPENROUTER = "openrouter"
 GROQ = "groq"
 GEMINI = "gemini"
-PROVIDERS = (COMPATIBLE, OPENAI, OPENROUTER, GROQ, GEMINI)
+ANTHROPIC = "anthropic"
+PROVIDERS = (COMPATIBLE, OPENAI, OPENROUTER, GROQ, GEMINI, ANTHROPIC)
 CHAT_PROVIDERS = (COMPATIBLE, OPENROUTER, GROQ)
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -18,6 +19,7 @@ _FIXED_ENDPOINTS = {
     OPENROUTER: ("OpenRouter", OPENROUTER_BASE_URL),
     GROQ: ("Groq", GROQ_BASE_URL),
     GEMINI: ("Gemini", gateway.GEMINI_BASE_URL),
+    ANTHROPIC: ("Anthropic", gateway.ANTHROPIC_BASE_URL),
 }
 _ENV = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}", re.ASCII)
 
@@ -46,6 +48,8 @@ def validate(provider, model, *, base_url, api_key_env, timeout, max_tokens, str
         gateway.validate_gemini_model(model)
         if stream:
             raise gateway.AIError("Gemini streaming is not supported yet; start chat without --stream")
+    if provider == ANTHROPIC and stream:
+        raise gateway.AIError("Anthropic streaming is not supported yet; start chat without --stream")
     if provider == OPENAI and stream:
         raise gateway.AIError("OpenAI Responses streaming is not supported yet; start chat without --stream")
     return base_url
@@ -55,6 +59,8 @@ def list_models(provider, **options):
     options["base_url"] = resolve_endpoint(provider, options.get("base_url"), options.get("api_key_env"))
     if provider == GEMINI:
         return ai_gemini.list_models(**options)
+    if provider == ANTHROPIC:
+        return ai_anthropic.list_models(**options)
     return gateway.list_models(**options)
 
 
@@ -119,6 +125,9 @@ def conversation_response(provider, model, messages, *, base_url=None, api_key_e
     if provider == GEMINI:
         return ai_gemini.conversation_response(model, messages, base_url=base_url,
                                               api_key_env=api_key_env, timeout=timeout, max_tokens=max_tokens)
+    if provider == ANTHROPIC:
+        return ai_anthropic.conversation_response(model, messages, base_url=base_url,
+                                                 api_key_env=api_key_env, timeout=timeout, max_tokens=max_tokens)
     result = gateway._request_json(
         base_url, "responses", api_key_env=api_key_env, timeout=timeout,
         body={"model": model, "input": list(messages), "max_output_tokens": max_tokens,
