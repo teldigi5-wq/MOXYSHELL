@@ -20,7 +20,7 @@ to test.
 
 | Surface | Intended boundary | Remaining limitations |
 | --- | --- | --- |
-| Virtual shell | Virtual workspace and bounded commands | Not an OS sandbox or hard memory limit; local state is unencrypted |
+| Virtual shell | Virtual workspace, bounded commands and logical storage quotas | Not an OS sandbox or hard memory limit; local state is unencrypted |
 | Native mode | Explicit launch of the user's OS shell | Real commands have current user permissions; no AI interception or resource sandbox |
 | AI chat and suggestions | Explicit endpoint and model, text-only responses, no autonomous shell execution | Provider may log input or return misleading text; local servers are trusted by the user |
 | AI actions | Allowlisted built-in operations, exact approval, local results | Read-only probes may block; workspace validation is not OS isolation |

@@ -246,3 +246,14 @@ The separate `ai-create` subcommand receives a user-selected workspace and filen
 ## Controlled revised text copies
 
 The separate `ai-revise` subcommand reads one explicitly selected, bounded plain-text source with regular-file/link/identity checks. It displays the full escaped source and selected endpoint and requires SEND before providing the source and task to the model. A strict JSON response is parsed into a revised draft, the source is checked again, and a unified escaped diff and digests are displayed. CREATE approval authorizes only a separate exclusive new-file write; the source is never opened for writing. The original is rechecked immediately before creation, and optional local auditing records metadata only. This is deliberately a copy workflow, not an in-place editor or race-free sandbox.
+
+
+## Virtual filesystem capacity
+
+The virtual tree enforces a maximum of 64 path components, 10,000 total
+nodes (root included), and 16 MiB of combined UTF-8 names and file contents.
+The limits are shared with snapshot validation where applicable. Growth
+operations are checked before mutation; replacing a file checks its net
+byte change, and recursive copies check the entire new subtree. These are
+logical storage budgets, not a process-level memory cap. The separate
+serialized snapshot size limit includes JSON overhead.

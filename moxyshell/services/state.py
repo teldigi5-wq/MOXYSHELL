@@ -9,7 +9,7 @@ from pathlib import Path
 from moxyshell.core.parser import parse_command
 from moxyshell.core.limits import (
     MAX_ALIASES as SESSION_MAX_ALIASES,
-    MAX_VFS_DEPTH,
+    MAX_VFS_DEPTH, MAX_VFS_NODES,
     validate_alias_budget
 )
 from moxyshell.vfs.filesystem import VirtualFileSystem
@@ -23,7 +23,7 @@ class StateStore:
 
     MAX_SIZE = 16 * 1024 * 1024
     MAX_DEPTH = MAX_VFS_DEPTH
-    MAX_NODES = 10000
+    MAX_NODES = MAX_VFS_NODES
     MAX_ALIASES = SESSION_MAX_ALIASES
 
     DEFAULT_PATH = (
@@ -220,6 +220,7 @@ class StateStore:
 
     def capture(self, shell):
 
+        shell.fs.capacity_used()
         return {
             "format": "MOXYSHELL_STATE",
             "version": self.VERSION,
@@ -313,6 +314,7 @@ class StateStore:
 
         candidate = VirtualFileSystem()
         candidate.root = root
+        candidate.capacity_used()
 
         cwd = session.get("current_directory")
 

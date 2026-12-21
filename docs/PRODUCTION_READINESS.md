@@ -53,6 +53,8 @@ not sent by this feature to a server.
 | Pipeline output | 16 MiB UTF-8 (existing limit) |
 | Session history | 1,000 entries and 1,048,576 code points |
 | Virtual filesystem depth (root = 0, including files) | 64 |
+| Virtual filesystem nodes (root, files and directories) | 10,000 |
+| Virtual filesystem storage (UTF-8 names and file contents) | 16 MiB |
 | Simulated download history | 1,000 latest records |
 | Saved or active aliases | 1,000 entries and 1,048,576 combined name/expansion code points |
 
@@ -66,11 +68,24 @@ The interactive editor discards an overlong line rather than executing
 a truncated command. Ctrl+U explicitly clears the line and overflow state.
 The plain input fallback still relies on Python's input() and validates
 the result before execution. These limits are not a hard process-memory
-cap. Virtual shell escape sanitization, virtual filesystem total-node and byte
-quotas, and calculator review remain separate work. Live path validation and copy/move preflight enforce the same
+cap. Virtual shell escape sanitization and calculator review remain separate
+work. Live path validation and copy/move preflight enforce the same
 64-level depth limit as snapshots; over-depth operations leave the tree unchanged.
 Simulated download history evicts the oldest records without deleting virtual
 files; history remains session-local.
+
+The virtual filesystem additionally checks the combined UTF-8 byte size of
+node names (including root) and file contents, plus the number of nodes before
+growth. New files, overwrites, appends, recursive directory creation, subtree
+copies and name growth via moves are preflighted; a rejected primitive does
+not alter the existing tree or its timestamps. Deletion and shrinking can
+free capacity. State loading validates the candidate tree before replacing
+the live state. The serialized snapshot has its own 16 MiB limit; metadata
+and JSON escaping can cause saving to reach that limit earlier than the
+live storage quota. Capacity checks scan the virtual tree on growth, and do
+not bound transient allocations, total Python RAM, native shell processes,
+AI inference, or external Python code directly mutating model objects.
+Multi-operation commands are not general transactions.
 
 
 ## Native/AI initial development gate
@@ -100,5 +115,5 @@ threat-model baseline and reporting guidance. AI display rendering visibly
 escapes explicit bidirectional formatting controls without rewriting
 conversation history or structured action data. This is one targeted
 display-hardening measure, not a complete audit. Review of filesystem
-race conditions, virtual shell rendering and quotas, native shell behavior,
+race conditions, virtual shell rendering and quota performance, native shell behavior,
 provider privacy, dependency/build provenance and recovery remains open.
