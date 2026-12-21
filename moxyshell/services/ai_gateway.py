@@ -13,6 +13,7 @@ from urllib.request import (
 )
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
+USER_AGENT = "MOXYSHELL/0.1.0"  # Keep in sync with the release version.
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_SSE_LINE_BYTES = 65_536
 MAX_SSE_EVENT_BYTES = 131_072
@@ -92,7 +93,8 @@ def _open_response(base_url, resource, *, api_key_env=None, timeout=30, body=Non
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
         raise AIError("AI timeout must be between 1 and 120 seconds")
     url = endpoint_url(base_url, resource=resource)
-    headers = {"Content-Type": "application/json", "Accept": accept}
+    headers = {"Content-Type": "application/json", "Accept": accept,
+               "User-Agent": USER_AGENT}
     if api_key_env:
         try:
             key = os.environ.get(api_key_env)

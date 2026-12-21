@@ -51,6 +51,7 @@ class NamedProviderTests(unittest.TestCase):
                 self.assertEqual(result, g.ChatResult("Hi"))
                 self.assertEqual(req.full_url, base + "/chat/completions")
                 self.assertEqual(req.get_header("Authorization"), "Bearer fake-" + name)
+                self.assertEqual(req.get_header("User-agent"), "MOXYSHELL/0.1.0")
                 self.assertEqual(json.loads(req.data), {
                     "model": "model", "messages": MESSAGES, "stream": False, "max_tokens": 2048,
                 })
@@ -69,6 +70,7 @@ class NamedProviderTests(unittest.TestCase):
                 self.assertEqual(chunks, ["Hi"])
                 self.assertEqual(req.full_url, base + "/chat/completions")
                 self.assertEqual(req.get_header("Authorization"), "Bearer fake-" + name)
+                self.assertEqual(req.get_header("User-agent"), "MOXYSHELL/0.1.0")
                 self.assertTrue(json.loads(req.data)["stream"])
 
     def test_model_discovery(self):
@@ -81,6 +83,7 @@ class NamedProviderTests(unittest.TestCase):
                 self.assertEqual(req.get_method(), "GET")
                 self.assertIsNone(req.data)
                 self.assertEqual(req.get_header("Authorization"), "Bearer fake-" + name)
+                self.assertEqual(req.get_header("User-agent"), "MOXYSHELL/0.1.0")
 
     def test_all_routes_reject_unsafe_endpoint_or_key_reference(self):
         for name, base, key in TARGETS:

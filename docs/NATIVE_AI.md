@@ -140,7 +140,10 @@ recommended for dedicated providers rather than overwriting old profiles.
 Use `/switch NAME` in interactive chat to select a different profile;
 the conversation context is cleared before any subsequent request.
 Cloud inference runs remotely; no local model download or GPU is
-required for the client. Prompts and retained text are sent to the
+required for the client. The shared HTTP transport identifies itself using
+its MOXYSHELL application user-agent instead of Python's default identity.
+A provider can still deny requests; the client does not retry with other
+identities, follow redirects, or use inherited HTTP proxies. Prompts and retained text are sent to the
 selected service. No credentials or live service calls are needed for
 the automated tests.
 
