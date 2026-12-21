@@ -73,16 +73,26 @@ class NativeEngineTests(unittest.TestCase):
 
     def test_native_banner_truthful_and_separate(self):
         shell = native.NativeShell("Bash", ("/bin/bash", "-i"))
-        output = io.StringIO()
-        with patch.object(native, "interactive_terminal", return_value=True), \
-                patch.object(native, "resolve_native_shell", return_value=shell), \
-                patch.object(native, "launch_native", return_value=0), \
-                patch.object(cli, "MoxyShell") as virtual, redirect_stdout(output):
-            self.assertEqual(cli.main(["--native"]), 0)
-        virtual.assert_not_called()
-        self.assertIn("Native / Real system", output.getvalue())
-        self.assertIn("can change or delete real files", output.getvalue())
-        self.assertNotIn("Local simulation ready", output.getvalue())
+        for columns in (20, 54, 80):
+            with self.subTest(columns=columns):
+                output = io.StringIO()
+                with (
+                    patch.object(native, "interactive_terminal", return_value=True),
+                    patch.object(native, "resolve_native_shell", return_value=shell),
+                    patch.object(native, "launch_native", return_value=0),
+                    patch.object(cli, "MoxyShell") as virtual,
+                    patch.object(cli.TerminalRenderer, "terminal_width", return_value=columns),
+                    redirect_stdout(output),
+                ):
+                    self.assertEqual(cli.main(["--native"]), 0)
+                virtual.assert_not_called()
+                plain = " ".join(output.getvalue().split())
+                self.assertIn("Native / Real system", plain)
+                self.assertIn("can change or delete real files", plain)
+                self.assertNotIn("Local simulation ready", plain)
+                self.assertTrue(all(
+                    len(line) <= columns - 1 for line in output.getvalue().splitlines()
+                ))
 
     def test_module_exit_status_when_piped(self):
         result = subprocess.run(
