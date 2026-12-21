@@ -180,7 +180,9 @@ uses the official Responses API in buffered mode; the existing compatible
 provider is unchanged. Dedicated `--provider openrouter` and `--provider groq`
 options use their fixed official HTTPS chat-completions endpoints, with model
 discovery, buffered replies and streaming. Users supply their own API key
-through an explicitly named environment variable.
+through an explicitly named environment variable. `--provider gemini` uses
+Google's native generateContent API for buffered text conversations and model
+discovery; Gemini streaming is not yet supported.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
