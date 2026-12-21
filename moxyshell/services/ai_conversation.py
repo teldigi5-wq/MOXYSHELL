@@ -1,8 +1,8 @@
-"""Bounded, explicit, in-memory text conversations with a single selected provider."""
+"""Bounded, explicit, in-memory text conversations with an explicitly selected provider."""
 from dataclasses import dataclass
 import sys
 
-from moxyshell.services import ai_gateway as gateway
+from moxyshell.services import ai_gateway as gateway, ai_profiles
 
 DEFAULT_HISTORY_TURNS = 8
 
@@ -17,7 +17,7 @@ class ConversationReply:
 class Conversation:
     def __init__(self, model, *, base_url=gateway.DEFAULT_BASE_URL, api_key_env=None,
                  timeout=30, max_tokens=gateway.DEFAULT_MAX_TOKENS,
-                 history_turns=DEFAULT_HISTORY_TURNS, stream=False):
+                 history_turns=DEFAULT_HISTORY_TURNS, stream=False, profile_name=None):
         gateway.validate_chat_options(model, base_url, timeout, max_tokens)
         if type(history_turns) is not int or not 0 <= history_turns <= gateway.MAX_HISTORY_TURNS:
             raise gateway.AIError("History turns must be between 0 and 16")
@@ -28,11 +28,51 @@ class Conversation:
         self.max_tokens = max_tokens
         self.history_turns = history_turns
         self.stream = stream
+        self.profile_name = profile_name
         self._turns = []
 
     @property
     def turn_count(self):
         return len(self._turns)
+
+    @property
+    def context_chars(self):
+        return sum(len(user) + len(answer) for user, answer in self._turns)
+
+    def switch_profile(self, name, profile_store):
+        profile = profile_store.get(name)
+        gateway.validate_chat_options(profile.model, profile.base_url, self.timeout, self.max_tokens)
+        self.reset()
+        self.model = profile.model
+        self.base_url = profile.base_url
+        self.api_key_env = profile.api_key_env
+        self.profile_name = name
+
+    def switch_model(self, model):
+        gateway.validate_chat_options(model, self.base_url, self.timeout, self.max_tokens)
+        self.reset()
+        self.model = model
+        self.profile_name = None
+
+    def models(self):
+        return gateway.list_models(base_url=self.base_url, api_key_env=self.api_key_env,
+                                   timeout=self.timeout)
+
+    def info(self):
+        return "\n".join([
+            f"Profile: {gateway.terminal_text(self.profile_name) if self.profile_name else '(explicit model)'}",
+            f"Model: {self.model}",
+            f"Endpoint: {gateway.terminal_text(self.base_url)}",
+            f"Authorization: {'environment variable configured' if self.api_key_env else 'none configured'}",
+            f"Streaming: {'on' if self.stream else 'off'}",
+            f"Output token limit: {self.max_tokens}",
+            f"Socket timeout: {self.timeout} s",
+            f"History limit: {self.history_turns} turns / {gateway.MAX_CONTEXT_CHARS} characters",
+        ])
+
+    def status(self):
+        return (f"Retained turns: {self.turn_count}/{self.history_turns}\n"
+                f"Retained text: {self.context_chars}/{gateway.MAX_CONTEXT_CHARS} characters")
 
     def reset(self):
         self._turns.clear()
@@ -73,13 +113,67 @@ class Conversation:
         return ConversationReply(result, omitted, retained)
 
 
+HELP = (
+    "/help             Show chat controls\n"
+    "/models           Discover models at the current endpoint (network request)\n"
+    "/profiles         List local saved profiles\n"
+    "/switch NAME      Switch to a saved profile; clear retained context\n"
+    "/model ID         Switch model on the current endpoint; clear retained context\n"
+    "/info             Show active configuration (no secrets)\n"
+    "/status           Show retained conversation size\n"
+    "/reset            Clear retained context\n"
+    "/exit             Leave chat\n"
+    "//TEXT            Send a prompt beginning with /"
+)
+
+
+def _control(conversation, command):
+    """Process local slash controls, never forwarding them as prompts."""
+    parts = command.split(maxsplit=1)
+    action = parts[0]
+    argument = parts[1] if len(parts) == 2 else None
+    if action in ("/switch", "/model"):
+        if not argument:
+            raise gateway.AIError(f"Usage: {action} {'NAME' if action == '/switch' else 'ID'}")
+        if action == "/switch":
+            conversation.switch_profile(argument, ai_profiles.ProfileStore())
+        else:
+            conversation.switch_model(argument)
+        print("AI target switched. Previous context cleared.")
+        print(conversation.info())
+        print("Subsequent prompts go to the displayed endpoint.")
+    elif action in ("/help", "/reset", "/exit", "/models", "/profiles", "/info", "/status"):
+        if argument is not None:
+            raise gateway.AIError(f"Usage: {action}")
+        if action == "/exit":
+            return False
+        if action == "/help":
+            print(HELP)
+        elif action == "/reset":
+            conversation.reset()
+            print("Conversation context cleared.")
+        elif action == "/models":
+            names = conversation.models()
+            print("\n".join(names) if names else "No models advertised.")
+        elif action == "/profiles":
+            names = ai_profiles.ProfileStore().names()
+            print("\n".join(names) if names else "No saved profiles.")
+        elif action == "/info":
+            print(conversation.info())
+        else:
+            print(conversation.status())
+    else:
+        raise gateway.AIError("Unknown chat control. Use /help, or // to send a literal slash.")
+    return True
+
+
 def run(conversation):
     print("MOXYSHELL AI CHAT (text only)")
     print(f"Model: {conversation.model}")
     print(f"Endpoint: {gateway.terminal_text(conversation.base_url)}")
     print(f"History: up to {conversation.history_turns} completed turns, in memory only")
     print("Each request sends the current prompt and retained history to this endpoint.")
-    print("No commands are executed. /help, /reset, /exit")
+    print("No commands are executed. /help for chat controls.")
     if conversation.stream:
         print("Streaming enabled. Ctrl+C during a response cancels that turn.")
     try:
@@ -91,14 +185,16 @@ def run(conversation):
             command = prompt.strip()
             if not command:
                 continue
-            if command == "/exit":
-                break
-            if command == "/reset":
-                conversation.reset()
-                print("Conversation context cleared.")
-                continue
-            if command == "/help":
-                print("/reset clears context; /exit leaves chat; /help shows these commands.")
+            if command.startswith("//"):
+                prompt = command[1:]
+            elif command.startswith("/"):
+                try:
+                    if not _control(conversation, command):
+                        break
+                except gateway.AIError as error:
+                    print(f"AI error: {error}", file=sys.stderr)
+                except KeyboardInterrupt:
+                    print("Chat control cancelled.", file=sys.stderr)
                 continue
             try:
                 if conversation.stream:
