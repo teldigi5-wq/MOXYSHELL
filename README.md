@@ -177,7 +177,10 @@ in-memory conversation. Add `--stream` for live SSE text output on compatible pr
 Switch saved profiles with `/switch NAME` inside chat; the prior context is cleared.
 AI responses remain text-only. The dedicated `--provider openai` adapter
 uses the official Responses API in buffered mode; the existing compatible
-provider is unchanged.
+provider is unchanged. Dedicated `--provider openrouter` and `--provider groq`
+options use their fixed official HTTPS chat-completions endpoints, with model
+discovery, buffered replies and streaming. Users supply their own API key
+through an explicitly named environment variable.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the

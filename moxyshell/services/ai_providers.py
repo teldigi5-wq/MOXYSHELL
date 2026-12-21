@@ -1,38 +1,52 @@
-"""Provider dispatch: existing compatible gateway and explicit OpenAI Responses API."""
+"""Text-only provider dispatch with fixed endpoints for named cloud providers."""
 import re
 
 from moxyshell.services import ai_gateway as gateway
 
 COMPATIBLE = "compatible"
 OPENAI = "openai"
-PROVIDERS = (COMPATIBLE, OPENAI)
+OPENROUTER = "openrouter"
+GROQ = "groq"
+PROVIDERS = (COMPATIBLE, OPENAI, OPENROUTER, GROQ)
+CHAT_PROVIDERS = (COMPATIBLE, OPENROUTER, GROQ)
 OPENAI_BASE_URL = "https://api.openai.com/v1"
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+_FIXED_ENDPOINTS = {
+    OPENAI: ("OpenAI", OPENAI_BASE_URL),
+    OPENROUTER: ("OpenRouter", OPENROUTER_BASE_URL),
+    GROQ: ("Groq", GROQ_BASE_URL),
+}
 _ENV = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}", re.ASCII)
 
 
 def resolve_endpoint(provider, base_url, api_key_env):
     if provider not in PROVIDERS:
         raise gateway.AIError("Unknown AI provider")
+    fixed = _FIXED_ENDPOINTS.get(provider)
     if base_url is None:
-        base_url = OPENAI_BASE_URL if provider == OPENAI else gateway.DEFAULT_BASE_URL
+        base_url = fixed[1] if fixed else gateway.DEFAULT_BASE_URL
     gateway.endpoint_url(base_url)
-    if provider == OPENAI:
-        if base_url.rstrip("/") != OPENAI_BASE_URL:
-            raise gateway.AIError("OpenAI provider requires https://api.openai.com/v1; use compatible for custom endpoints")
+    if fixed:
+        name, expected = fixed
+        if base_url.rstrip("/") != expected:
+            raise gateway.AIError(f"{name} provider requires {expected}; use compatible for custom endpoints")
         if not isinstance(api_key_env, str) or not _ENV.fullmatch(api_key_env):
-            raise gateway.AIError("OpenAI provider requires an explicit --api-key-env variable name")
+            raise gateway.AIError(f"{name} provider requires an explicit --api-key-env variable name")
+        return expected
     return base_url
 
 
 def validate(provider, model, *, base_url, api_key_env, timeout, max_tokens, stream=False):
-    resolve_endpoint(provider, base_url, api_key_env)
+    base_url = resolve_endpoint(provider, base_url, api_key_env)
     gateway.validate_chat_options(model, base_url, timeout, max_tokens)
     if provider == OPENAI and stream:
         raise gateway.AIError("OpenAI Responses streaming is not supported yet; start chat without --stream")
+    return base_url
 
 
 def list_models(provider, **options):
-    resolve_endpoint(provider, options["base_url"], options.get("api_key_env"))
+    options["base_url"] = resolve_endpoint(provider, options.get("base_url"), options.get("api_key_env"))
     return gateway.list_models(**options)
 
 
@@ -84,12 +98,12 @@ def parse_openai_response(result):
     return gateway.ChatResult(text, truncated)
 
 
-def conversation_response(provider, model, messages, *, base_url, api_key_env=None,
+def conversation_response(provider, model, messages, *, base_url=None, api_key_env=None,
                           timeout=30, max_tokens=gateway.DEFAULT_MAX_TOKENS):
-    validate(provider, model, base_url=base_url, api_key_env=api_key_env,
+    base_url = validate(provider, model, base_url=base_url, api_key_env=api_key_env,
              timeout=timeout, max_tokens=max_tokens)
     gateway.validate_messages(messages)
-    if provider == COMPATIBLE:
+    if provider in CHAT_PROVIDERS:
         return gateway.conversation_response(
             model, messages, base_url=base_url, api_key_env=api_key_env,
             timeout=timeout, max_tokens=max_tokens,
@@ -103,12 +117,14 @@ def conversation_response(provider, model, messages, *, base_url, api_key_env=No
 
 
 def chat_response(provider, model, prompt, **options):
-    if provider == COMPATIBLE:
+    if provider in CHAT_PROVIDERS:
+        options["base_url"] = resolve_endpoint(provider, options.get("base_url"), options.get("api_key_env"))
         return gateway.chat_response(model, prompt, **options)
     return conversation_response(provider, model, [{"role": "user", "content": prompt}], **options)
 
 
 def stream_response(provider, model, messages, *, on_text, **options):
-    if provider != COMPATIBLE:
+    if provider not in CHAT_PROVIDERS:
         raise gateway.AIError("Selected provider does not support streaming yet")
+    options["base_url"] = resolve_endpoint(provider, options.get("base_url"), options.get("api_key_env"))
     return gateway.stream_response(model, messages, on_text=on_text, **options)
