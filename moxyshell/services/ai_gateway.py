@@ -85,6 +85,20 @@ def terminal_text(value):
     )
 
 
+# Explicit Unicode bidirectional formatting controls, not ordinary RTL letters.
+_BIDI_CONTROLS = frozenset(
+    (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
+)
+
+
+def display_text(value):
+    """Render untrusted text visibly without changing its retained/data value."""
+    return "".join(
+        f"\\u{ord(char):04x}" if ord(char) in _BIDI_CONTROLS else char
+        for char in terminal_text(value)
+    )
+
+
 def _valid_model(model):
     return (
         isinstance(model, str) and 0 < len(model) <= MAX_MODEL_CHARS

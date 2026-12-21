@@ -70,7 +70,7 @@ class Conversation:
             f"Profile: {gateway.terminal_text(self.profile_name) if self.profile_name else '(explicit model)'}",
             f"Provider: {self.provider}",
             f"Model: {self.model}",
-            f"Endpoint: {gateway.terminal_text(self.base_url)}",
+            f"Endpoint: {gateway.display_text(self.base_url)}",
             f"Authorization: {'environment variable configured' if self.api_key_env else 'none configured'}",
             f"Streaming: {'on' if self.stream else 'off'}",
             f"Output token limit: {self.max_tokens}",
@@ -179,7 +179,7 @@ def run(conversation):
     print("MOXYSHELL AI CHAT (text only)")
     print(f"Provider: {conversation.provider}")
     print(f"Model: {conversation.model}")
-    print(f"Endpoint: {gateway.terminal_text(conversation.base_url)}")
+    print(f"Endpoint: {gateway.display_text(conversation.base_url)}")
     print(f"History: up to {conversation.history_turns} completed turns, in memory only")
     print("Each request sends the current prompt and retained history to this endpoint.")
     print("No commands are executed. /help for chat controls.")
@@ -209,7 +209,7 @@ def run(conversation):
                 if conversation.stream:
                     print("AI > ", end="", flush=True)
                     try:
-                        reply = conversation.ask(prompt, on_text=lambda text: print(text, end="", flush=True))
+                        reply = conversation.ask(prompt, on_text=lambda text: print(gateway.display_text(text), end="", flush=True))
                     finally:
                         print(flush=True)
                 else:
@@ -226,7 +226,7 @@ def run(conversation):
                 print(f"AI notice: {reply.omitted_turns} older turn(s) omitted from this request.",
                       file=sys.stderr)
             if not conversation.stream:
-                print("AI > " + reply.response.text)
+                print("AI > " + gateway.display_text(reply.response.text))
             if reply.response.truncated:
                 print("AI warning: provider output limit reached; incomplete turn was not retained.",
                       file=sys.stderr)

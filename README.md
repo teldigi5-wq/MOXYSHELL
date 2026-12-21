@@ -395,6 +395,7 @@ environment and repeats the complete regression suite.
 - [System architecture](docs/ARCHITECTURE.md)
 - [Native mode and AI integration](docs/NATIVE_AI.md)
 - [Production-readiness roadmap](docs/PRODUCTION_READINESS.md)
+- [Security policy and trust boundaries](docs/SECURITY.md)
 - [MozKit documentation](docs/MOZKIT.md)
 - [Contribution guidelines](CONTRIBUTING.md)
 

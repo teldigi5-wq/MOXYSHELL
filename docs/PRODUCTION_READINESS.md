@@ -87,3 +87,13 @@ Use `moxyshell benchmark --samples 5 --json` to record a fresh-process diagnosti
 CI verifies the wheel and source archive against the checked-out source before installing the wheel. The verifier checks exact expected file membership and bytes, wheel RECORD SHA-256 and sizes, MIT license, package version, pure-Python wheel tag, zero declared runtime dependencies, and console entry point. It rejects unexpected members, path traversal, links, case collisions and oversized members/archives without extracting or executing the distributions. Use one freshly built wheel and source archive from a trusted, unchanged source tree.
 
 The verifier prints distribution SHA-256 digests for local comparison. It is not a malware/secret scanner, signature, authenticated provenance, SBOM, reproducibility guarantee, or proof of an uncompromised build environment. The archives and source should not be concurrently modified. Archive validation is scoped to MOXYSHELL's current setuptools distribution layout. Signed releases and broader supply-chain review remain pending.
+
+## Security review baseline
+
+See [security policy and trust boundaries](SECURITY.md) for the current
+threat-model baseline and reporting guidance. AI display rendering visibly
+escapes explicit bidirectional formatting controls without rewriting
+conversation history or structured action data. This is one targeted
+display-hardening measure, not a complete audit. Review of filesystem
+race conditions, virtual shell rendering and quotas, native shell behavior,
+provider privacy, dependency/build provenance and recovery remains open.

@@ -128,7 +128,7 @@ def main(argv=None):
                 print("\n".join(store.names()))
             elif args.profile_action == "show":
                 profile = store.get(args.name)
-                print(f"Provider: {profile.provider}\nModel: {profile.model}\nEndpoint: {profile.base_url}\n"
+                print(f"Provider: {profile.provider}\nModel: {profile.model}\nEndpoint: {ai_gateway.display_text(profile.base_url)}\n"
                       f"API key environment variable: {profile.api_key_env or '(none)'}")
             else:
                 store.remove(args.name)
@@ -203,7 +203,7 @@ def main(argv=None):
                     try:
                         result = ai_providers.stream_response(
                             provider, model, [{"role": "user", "content": args.prompt}],
-                            on_text=lambda text: print(text, end="", flush=True),
+                            on_text=lambda text: print(ai_gateway.display_text(text), end="", flush=True),
                             max_tokens=args.max_tokens, **options,
                         )
                     finally:
@@ -211,7 +211,7 @@ def main(argv=None):
                 else:
                     result = ai_providers.chat_response(provider, model, args.prompt,
                                                       max_tokens=args.max_tokens, **options)
-                    print(result.text)
+                    print(ai_gateway.display_text(result.text))
                 if result.truncated:
                     print("AI warning: response reached the provider's output limit; "
                           "try a higher --max-tokens value or a shorter request.",

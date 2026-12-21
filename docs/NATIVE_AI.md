@@ -386,8 +386,13 @@ idle resource usage, and do not contact an AI provider.
   remains on stdout. Discovery accepts at most 1,000 model entries.
   For streaming, framing counts toward the 1 MiB response limit.\n  Default network timeout is
   30 seconds per socket operation (not an absolute wall-clock deadline).
-- Response text is printed after filtering terminal control characters.
-  It may still contain misleading content. It is not interpreted as code.
+- Response text is printed after filtering terminal control characters. Explicit
+  Unicode bidirectional formatting controls appear as visible `\uXXXX` escapes
+  in buffered and streamed chat output and endpoint displays. Ordinary Unicode
+  letters, including RTL text, and joiners remain supported. This display-only
+  transformation does not alter retained chat context or structured action data.
+  It does not prevent visually similar characters, deceptive text, or false
+  claims. Model text is not interpreted as code.
 - The AI gateway is not a permission or isolation boundary for native commands.
 
 The existing default launch remains `moxyshell` (or `moxyshell --virtual`).
