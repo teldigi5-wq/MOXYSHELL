@@ -65,6 +65,16 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(body["max_tokens"], 2048)
         self.assertNotIn("Authorization", headers)
 
+    def test_conversation_request_contains_ordered_roles(self):
+        messages = [
+            {"role": "user", "content": "first"},
+            {"role": "assistant", "content": "answer"},
+            {"role": "user", "content": "follow-up"},
+        ]
+        result = gateway.conversation_response("local-model", messages, base_url=self.url)
+        self.assertEqual(result.text, "Hi[31m\nready")
+        self.assertEqual(self.server.requests[0][2]["messages"], messages)
+
     def test_auth_only_when_requested(self):
         with patch.dict(os.environ, {"MOXY_TEST_KEY": "test-token"}):
             gateway.chat("model", "prompt", base_url=self.url, api_key_env="MOXY_TEST_KEY")

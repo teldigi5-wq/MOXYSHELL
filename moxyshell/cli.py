@@ -3,7 +3,7 @@ import sys
 
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -17,14 +17,18 @@ def main(argv=None):
     modes.add_argument("--native", action="store_true", help="explicitly start a real OS shell")
     commands = parser.add_subparsers(dest="command")
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
-    ai.add_argument("--model")
-    ai.add_argument("--profile", help="explicitly select a saved AI profile")
-    ai.add_argument("--base-url")
-    ai.add_argument("--api-key-env", help="name of environment variable to use for authorization")
-    ai.add_argument("--timeout", type=float, default=30)
-    ai.add_argument("--max-tokens", type=int, default=ai_gateway.DEFAULT_MAX_TOKENS,
-                    help="requested output token limit (1–8192; default 2048)")
+    chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
+    for command in (ai, chat):
+        command.add_argument("--model")
+        command.add_argument("--profile", help="explicitly select a saved AI profile")
+        command.add_argument("--base-url")
+        command.add_argument("--api-key-env", help="name of environment variable to use for authorization")
+        command.add_argument("--timeout", type=float, default=30)
+        command.add_argument("--max-tokens", type=int, default=ai_gateway.DEFAULT_MAX_TOKENS,
+                             help="requested output token limit (1–8192; default 2048)")
     ai.add_argument("prompt")
+    chat.add_argument("--history-turns", type=int, default=ai_conversation.DEFAULT_HISTORY_TURNS,
+                      help="completed turns to retain in memory (0–16; default 8)")
     models = commands.add_parser("ai-models", help="list models from a selected AI endpoint")
     models.add_argument("--base-url")
     models.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -70,12 +74,15 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models"):
+    if args.command in ("ai", "ai-models", "ai-chat"):
         if args.profile is not None and (args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --model, --base-url or --api-key-env")
-        if args.command == "ai" and args.profile is None and args.model is None:
-            parser.error("ai requires --model or --profile")
+        if args.command in ("ai", "ai-chat") and args.profile is None and args.model is None:
+            parser.error(f"{args.command} requires --model or --profile")
+        if args.command == "ai-chat" and not native.interactive_terminal():
+            print("AI chat requires an interactive terminal.", file=sys.stderr)
+            return 2
         try:
             profile = ai_profiles.ProfileStore().get(args.profile) if args.profile is not None else None
             options = dict(
@@ -89,6 +96,12 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "ai-chat":
+                conversation = ai_conversation.Conversation(
+                    profile.model if profile else args.model, max_tokens=args.max_tokens,
+                    history_turns=args.history_turns, **options,
+                )
+                return ai_conversation.run(conversation)
             else:
                 result = ai_gateway.chat_response(
                     profile.model if profile else args.model, args.prompt,
