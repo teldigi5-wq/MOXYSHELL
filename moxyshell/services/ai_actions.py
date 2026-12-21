@@ -102,25 +102,31 @@ def run(action, *, audit=None, scope=None):
         if approval != "RUN":
             print("Cancelled. Nothing executed.")
             return 0
-        record_id = audit.start(action) if audit is not None else None
-        try:
-            if scope is not None:
-                directory = scope.revalidate()
-            result = execute(action, directory)
-        except (Exception, KeyboardInterrupt) as error:
-            if audit is not None:
-                try:
-                    audit.finish(record_id, "interrupted" if isinstance(error, KeyboardInterrupt) else "failed")
-                except gateway.AIError:
-                    print("Audit warning: action outcome could not be recorded.", file=sys.stderr)
-            raise
-        if audit is not None:
-            try:
-                audit.finish(record_id, "completed")
-            except gateway.AIError:
-                print(result)
-                raise gateway.AIError("Action completed, but audit completion could not be recorded; do not retry automatically") from None
+        def operation():
+            target = scope.revalidate() if scope is not None else directory
+            return execute(action, target)
+        result = recorded_execution(action, audit, operation)
         print(result)
         return 0
     except OSError:
         raise gateway.AIError("Local action could not be completed") from None
+
+def recorded_execution(action, audit, operation):
+    """Commit approval before any operation; never retry after completion failure."""
+    record_id = audit.start(action) if audit is not None else None
+    try:
+        result = operation()
+    except (Exception, KeyboardInterrupt) as error:
+        if audit is not None:
+            try:
+                audit.finish(record_id, "interrupted" if isinstance(error, KeyboardInterrupt) else "failed")
+            except gateway.AIError:
+                print("Audit warning: action outcome could not be recorded.", file=sys.stderr)
+        raise
+    if audit is not None:
+        try:
+            audit.finish(record_id, "completed")
+        except gateway.AIError:
+            print(result)
+            raise gateway.AIError("Action completed, but audit completion could not be recorded; do not retry automatically") from None
+    return result

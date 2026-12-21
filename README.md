@@ -198,6 +198,8 @@ For optional local audit metadata, add `--audit` to `ai-action`. Use `moxyshell 
 
 For explicit read-only filesystem scopes, use `ai-action --workspace PATH --directory RELATIVE_PATH`. The workspace and subdirectory are selected by the user, checked locally and never added to the AI prompt. They are shown before approval; traversal, linked directories and reparse points are rejected. This is a path safety policy, not an OS sandbox.
 
+Use `ai-create --workspace PATH --filename NAME.txt --profile PROFILE_NAME "Draft a short note"` to preview an AI draft and explicitly approve creation of a new UTF-8 text file. Existing files are never overwritten. Only a user-selected plain .txt filename and up to 8192 bytes of text are supported; type `CREATE` to confirm.
+
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
 published v0.1.0 package.

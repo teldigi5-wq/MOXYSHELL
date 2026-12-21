@@ -9,6 +9,7 @@ from pathlib import Path
 
 from moxyshell.services import ai_gateway, ai_actions
 
+AUDIT_ACTIONS = frozenset(ai_actions.ACTIONS) | {"create-text-file"}
 MAX_RECORDS = 500
 MAX_VIEW = 100
 _STATES = {"approved", "completed", "failed", "interrupted"}
@@ -49,7 +50,7 @@ class AuditStore:
         return connection
 
     def start(self, action):
-        if not isinstance(action, str) or action not in ai_actions.ACTIONS:
+        if not isinstance(action, str) or action not in AUDIT_ACTIONS:
             raise AuditError("Unsupported audit action")
         record_id = uuid.uuid4().hex
         try:
@@ -97,7 +98,7 @@ class AuditStore:
         for record_id, approved, action, status, finished in rows:
             if (not isinstance(record_id, str) or not _ID.fullmatch(record_id)
                     or not isinstance(approved, str) or not _TIME.fullmatch(approved)
-                    or not isinstance(action, str) or action not in ai_actions.ACTIONS
+                    or not isinstance(action, str) or action not in AUDIT_ACTIONS
                     or not isinstance(status, str) or status not in _STATES
                     or (status == "approved" and finished is not None)
                     or (status != "approved" and
