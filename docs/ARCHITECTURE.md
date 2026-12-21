@@ -1,0 +1,176 @@
+# MOXYSHELL Architecture
+
+## Design Philosophy
+
+MOXYSHELL uses modular Python components to separate
+command execution, virtual state, service behavior
+and terminal presentation.
+
+The project prioritizes offline operation,
+testability and educational use.
+
+## System Overview
+
+```mermaid
+flowchart TD
+    A[User Input] --> B[Interactive Line Editor]
+    B --> C[Shell Runtime]
+    C --> D[Parser and Alias Resolution]
+    D --> E[Command Registry]
+    E --> F[Command Controllers]
+    F --> G[Virtual Filesystem]
+    F --> H[MoxyAI]
+    F --> I[MozKit]
+    F --> J[Download Engine]
+    F --> K[Mathematical Tools]
+    F --> L[Other Productivity Tools]
+    G --> M[Command Results]
+    H --> M
+    I --> M
+    J --> M
+    K --> M
+    L --> M
+    M --> N[Terminal Presentation]
+```
+
+This diagram represents the logical architecture,
+rather than every internal call relationship.
+
+## Component Responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| main.py | Application entry point |
+| moxyshell/core | Runtime, parsing, registry and session management |
+| moxyshell/commands | Command registration and orchestration |
+| moxyshell/vfs | Virtual filesystem and filesystem models |
+| moxyshell/services | Independent feature engines |
+| moxyshell/ui | Terminal rendering and interaction |
+| tests | Automated verification |
+| docs | Technical and user documentation |
+
+## Command Execution
+
+1. Read command input.
+2. Parse and validate the command.
+3. Resolve aliases when applicable.
+4. Dispatch through the command registry.
+5. Execute the corresponding controller.
+6. Return and render command output.
+
+Pipeline and redirection support extend this
+basic execution model.
+
+## Virtual Filesystem
+
+MOXYSHELL represents files and directories inside
+a virtual filesystem.
+
+Commands operate on virtual paths rather than
+directly exposing the host filesystem.
+
+Persistence provides local storage of virtual state.
+
+## MoxyAI Architecture
+
+MoxyAI separates:
+
+- Intent recognition
+- Knowledge lookup
+- Response generation
+- Personality behavior
+- Conversation memory
+- Shell context
+
+It is a deterministic, rule-based assistant.
+
+It does not execute commands autonomously and does
+not communicate with external AI services.
+
+## MozKit Architecture
+
+MozKit loads workspace definitions from TOML.
+
+Its provisioning workflow supports:
+
+- Preset validation
+- Workspace previews
+- Virtual file creation
+- Existing workspace protection
+- Failure and interruption rollback
+
+## Mathematical Tools
+
+The calculation subsystem uses restricted expression
+evaluation and numerical operations with configured
+resource limits.
+
+It is not a general-purpose Python interpreter.
+
+## Terminal Interface
+
+The presentation layer includes:
+
+- ANSI terminal colors
+- Geometric fox branding
+- Theme management
+- Width-aware rendering
+- Progress indicators
+- Autocomplete
+- History navigation
+- Interactive input editing
+
+Windows and POSIX keyboard backends provide
+platform-specific input handling.
+
+## Testing Strategy
+
+The test suite includes:
+
+- Component tests
+- Command integration tests
+- Error handling tests
+- Filesystem behavior tests
+- Mathematical correctness tests
+- Terminal rendering tests
+- Platform-specific input tests
+
+## Continuous Integration
+
+The GitHub Actions matrix targets:
+
+- Windows
+- Ubuntu
+- macOS
+- Python 3.11
+- Python 3.12
+
+Actual platform compatibility remains subject to
+successful CI verification.
+
+## Trust Boundaries
+
+Virtual content and command arguments should not
+be treated as trusted executable code.
+
+Changes affecting persistence, command parsing,
+expression evaluation or host filesystem access
+require careful regression testing.
+
+
+## Package Distribution
+
+MOXYSHELL uses a dedicated Python package namespace.
+
+The `moxyshell` console command invokes
+`moxyshell.cli:main`.
+
+The distribution includes Python modules and bundled
+MozKit TOML resources. No third-party runtime dependencies
+are declared.
+
+Workspace state is stored under the user's home directory,
+outside the installed package.
+
+The configured CI matrix runs source tests, builds the
+wheel and verifies a separate installation.

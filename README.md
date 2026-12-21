@@ -1,0 +1,422 @@
+<div align="center">
+
+# MOXYSHELL
+
+### Explore. Execute. Evolve.
+
+An offline, cross-platform virtual terminal environment built with Python.
+
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Version](https://img.shields.io/badge/version-0.1.0-FF8D42)
+![Commands](https://img.shields.io/badge/commands-58-FF8D42)
+![Dependencies](https://img.shields.io/badge/runtime_dependencies-zero-success)
+![Mode](https://img.shields.io/badge/mode-offline-success)
+
+</div>
+
+---
+
+## Overview
+
+MOXYSHELL is a Python-based virtual terminal designed for
+learning, experimentation and productivity.
+
+It combines a simulated filesystem, an offline rule-based
+assistant, workspace provisioning, mathematical tools and
+an interactive terminal interface in one environment.
+
+MOXYSHELL is not a replacement for an operating system
+shell. Its filesystem and download operations are virtual.
+
+## Features
+
+### Virtual Filesystem
+
+- File and directory management
+- Linux-inspired navigation and commands
+- Virtual storage inspection
+- Hierarchical directory visualization
+- Local filesystem state persistence
+
+### Interactive Terminal
+
+- Geometric fox startup logo
+- Six terminal color themes
+- Categorized command reference
+- Command aliases
+- TAB autocomplete
+- Keyboard history navigation
+- Interactive line editing
+- Windows and POSIX keyboard backends
+- Narrow-terminal rendering support
+
+### MoxyAI
+
+An offline, deterministic assistant with:
+
+- Five assistant personalities
+- Session-local conversation memory
+- Context-aware filesystem assistance
+- Built-in command knowledge
+- Interactive conversation mode
+
+MoxyAI is a rule-based simulation, not a trained
+large language model. It does not require an external
+AI service.
+
+### MozKit
+
+TOML-based virtual workspace provisioning.
+
+Available presets:
+
+- Python Developer
+- Security Engineering
+- Open Source Contributor
+
+MozKit supports provisioning previews, overwrite
+protection and rollback after failed operations.
+
+### Scientific Calculator
+
+- Arithmetic expressions
+- Arbitrary-size integer calculations within configured limits
+- Scientific functions
+- Factorials and combinatorics
+- Configurable numerical precision
+- Input validation and restricted expression evaluation
+
+### Productivity
+
+- Command shortcuts
+- Text-processing utilities
+- Pipes and output redirection
+- Interactive onboarding
+- Simulated file downloads
+- Transfer history and cancellation
+
+## Getting Started
+
+### Requirements
+
+- Python 3.11 or newer (target compatibility)
+- A terminal with UTF-8 support
+
+Python 3.12 on Windows has been tested locally.
+Linux, macOS and Python 3.11 compatibility are pending
+the GitHub Actions verification matrix.
+
+No third-party runtime dependencies are required.
+
+### Windows
+
+From PowerShell, open the project directory:
+
+```powershell
+python main.py
+```
+
+### Linux and macOS
+
+From the project directory:
+
+```bash
+python3 main.py
+```
+
+## Installation
+
+Create and activate a Python virtual environment
+before installing MOXYSHELL.
+
+### Install from source
+
+```bash
+python -m pip install .
+```
+
+### Install a locally built wheel
+
+```bash
+python -m pip install dist/moxyshell-0.1.0-py3-none-any.whl
+```
+
+### Launch MOXYSHELL
+
+```bash
+moxyshell
+```
+
+Alternatively:
+
+```bash
+python -m moxyshell
+```
+
+The original development entry point remains supported:
+
+```bash
+python main.py
+```
+
+MOXYSHELL is not currently published to PyPI.
+
+## Quick Start
+
+```text
+guest@moxy:/ $ help
+guest@moxy:/ $ mkdir demo
+guest@moxy:/ $ cd demo
+guest@moxy:/demo $ touch hello.txt
+guest@moxy:/demo $ ls
+guest@moxy:/demo $ pwd
+```
+
+### Command Aliases
+
+```text
+alias ll ls
+ll
+unalias ll
+```
+
+### MoxyAI
+
+```text
+moxyai ask "How do I use mkdir?"
+moxyai-mode architect
+moxyai chat
+moxyai-info
+```
+
+### MozKit
+
+```text
+mozkit list
+mozkit inspect developer
+mozkit plan developer
+mozkit apply developer
+```
+
+### Scientific Mathematics
+
+```text
+calc 125 * 256
+calc --scientific factorial(100)
+```
+
+### Terminal Themes
+
+```text
+theme
+theme ember
+theme midnight
+theme forest
+theme violet
+```
+
+## Command Reference
+
+MOXYSHELL currently provides 58 built-in commands.
+
+| Command | Description |
+| --- | --- |
+| `alias` | Create or list command aliases |
+| `append` | Append file contents |
+| `basename` | Extract the final path component |
+| `calc` | Evaluate arithmetic and scientific expressions |
+| `cat` | Read file contents |
+| `cd` | Change working directory |
+| `clear` | Clear the terminal screen |
+| `clear-history` | Clear session command history |
+| `cp` | Copy files or directories |
+| `cut` | Extract delimiter-separated fields |
+| `date` | Show current date |
+| `dirname` | Extract the parent directory path |
+| `download` | Simulate a virtual file download |
+| `download-history` | Display simulated transfer history |
+| `download-info` | Display download engine information |
+| `downloads` | List downloaded virtual files |
+| `du` | Display virtual storage usage |
+| `echo` | Display text |
+| `env` | Display virtual environment variables |
+| `exit` | Close MOXYSHELL |
+| `find` | Find virtual files and directories |
+| `grep` | Search matching lines |
+| `head` | Display the first lines |
+| `help` | List available commands |
+| `history` | Show command history |
+| `load` | Restore a saved virtual workspace |
+| `ls` | List directory contents |
+| `mkdir` | Create directories |
+| `moxyai` | Launch offline assistant |
+| `moxyai-history` | Show AI conversations |
+| `moxyai-info` | Show AI capabilities |
+| `moxyai-mode` | Manage AI personalities |
+| `moxyai-reset` | Reset AI session |
+| `mozkit` | Provision virtual workspaces using TOML presets |
+| `mv` | Move or rename files |
+| `pwd` | Show current directory |
+| `rev` | Reverse characters in each line |
+| `rm` | Remove files or directories |
+| `rmdir` | Remove empty directories |
+| `save` | Save the virtual workspace |
+| `sort` | Sort text lines |
+| `stat` | Display file metadata |
+| `state` | Inspect workspace persistence |
+| `tail` | Display the last lines |
+| `tee` | Save and forward text streams |
+| `theme` | List or select terminal color themes |
+| `time` | Show current time |
+| `touch` | Create or update files |
+| `tree` | Display directory hierarchy |
+| `tutorial` | Launch interactive terminal training |
+| `unalias` | Remove a command alias |
+| `uniq` | Filter consecutive duplicate lines |
+| `uptime` | Show session uptime |
+| `version` | Show shell version |
+| `wc` | Count lines, words and bytes |
+| `which` | Inspect registered commands and aliases |
+| `whoami` | Show current user |
+| `write` | Write file contents |
+
+## Project Architecture
+
+```text
+MOXYSHELL/
+|-- main.py
+|-- pyproject.toml
+|-- MANIFEST.in
+|-- moxyshell/
+|   |-- __init__.py
+|   |-- __main__.py
+|   |-- cli.py
+|   |-- core/
+|   |-- commands/
+|   |-- services/
+|   |-- ui/
+|   `-- vfs/
+|-- scripts/
+|   `-- verify_installation.py
+|-- tests/
+|-- docs/
+`-- .github/
+    `-- workflows/
+        `-- ci.yml
+```
+
+## Testing
+
+Run the complete regression suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Latest local Windows validation:
+
+| Metric | Result |
+| --- | ---: |
+| Tests discovered | 721 |
+| Passed | 716 |
+| Platform-specific skips | 5 |
+| Failures | 0 |
+
+## Continuous Integration
+
+GitHub Actions is configured to test the following matrix:
+
+| Platform | Python 3.11 | Python 3.12 |
+| --- | --- | --- |
+| Windows | Configured | Configured |
+| Ubuntu | Configured | Configured |
+| macOS | Configured | Configured |
+
+Each job validates Python syntax, runs the source test suite,
+builds Python distributions, installs the wheel in an isolated
+environment and repeats the complete regression suite.
+
+## Documentation
+
+- [Complete command reference](docs/COMMANDS.md)
+- [System architecture](docs/ARCHITECTURE.md)
+- [MozKit documentation](docs/MOZKIT.md)
+- [Contribution guidelines](CONTRIBUTING.md)
+
+## Safety and Scope
+
+MOXYSHELL is an educational virtual terminal environment.
+
+- Downloads are simulated.
+- MoxyAI operates offline.
+- MozKit provisions virtual workspaces.
+- Mathematical expressions are evaluated through a
+  restricted calculation engine.
+
+Manual workspace persistence stores unencrypted JSON in
+`~/.moxyshell/state.json`. Conversation memory and command
+history are not persisted.
+
+## Development Roadmap
+
+- [x] Virtual filesystem
+- [x] Simulated download engine
+- [x] MoxyAI assistant
+- [x] MozKit workspace provisioning
+- [x] Geometric fox branding
+- [x] Terminal themes
+- [x] Command aliases
+- [x] Autocomplete and history navigation
+- [x] Scientific calculator
+- [x] Cross-platform keyboard implementation
+- [x] GitHub Actions configuration
+- [ ] Cross-platform CI verification
+- [x] Installable Python package
+- [x] Independent Windows wheel installation
+- [x] Automated package installation CI
+- [ ] Public release
+
+## License
+
+MOXYSHELL is distributed under the MIT License.
+
+Copyright (c) 2026 Poojana Kaveesh Sellahewa.
+
+See [LICENSE](LICENSE) for the full license text.
+
+---
+
+<div align="center">
+
+**MOXYSHELL**
+
+Explore. Execute. Evolve.
+
+</div>
+
+
+## Project Attribution
+
+MOXYSHELL is an independent educational project inspired
+by the SLIIT Mozilla coding challenge.
+
+MoxyAI is a rule-based offline assistant simulation,
+not a hosted large language model.
+
+MozKit-inspired workspace presets are educational
+simulations, not an official Mozilla integration.
+
+This project is not an official Mozilla or Firefox product.
+Third-party trademarks remain the property of their
+respective owners.
+
+
+## Development Disclosure
+
+AI assistance was used during development, including
+implementation guidance, automated test development
+and technical documentation.
+
+MOXYSHELL is not represented as an entirely unaided
+competition submission.

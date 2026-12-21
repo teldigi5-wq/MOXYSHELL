@@ -1,0 +1,78 @@
+version = "1.0.0"
+
+[presets.developer]
+title = "Python Developer"
+description = "A lightweight Python development workspace."
+
+[presets.developer.files]
+"README.md" = """
+# Python Developer Workspace
+
+Created with MOXYSHELL's MozKit-inspired provisioning system.
+"""
+
+"main.py" = """
+def main():
+    print("Hello, Mozilla!")
+
+
+if __name__ == "__main__":
+    main()
+"""
+
+".gitignore" = """
+__pycache__/
+*.pyc
+.env
+"""
+
+
+[presets.security]
+title = "Security Engineering"
+description = "A workspace for defensive security and code review."
+
+[presets.security.files]
+"README.md" = """
+# Security Engineering Workspace
+
+Practice responsible and authorized security engineering.
+"""
+
+"checklist.txt" = """
+Validate input
+Protect credentials
+Review access controls
+Update dependencies
+Write regression tests
+"""
+
+"notes.txt" = ""
+
+
+[presets.opensource]
+title = "Open Source Contributor"
+description = "A workspace for open-source collaboration."
+
+[presets.opensource.files]
+"README.md" = """
+# Open Source Project
+
+Build, learn and contribute responsibly.
+"""
+
+"CONTRIBUTING.md" = """
+# Contributing
+
+1. Review the project guidelines.
+2. Create a focused change.
+3. Add appropriate tests.
+4. Submit a clear contribution.
+"""
+
+"CHANGELOG.md" = """
+# Changelog
+
+## Unreleased
+
+- Initial workspace created.
+"""

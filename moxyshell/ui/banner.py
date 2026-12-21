@@ -1,0 +1,209 @@
+
+from textwrap import wrap
+
+from moxyshell.ui.themes import ThemeManager
+from moxyshell.ui.foxmark import render_fox
+
+
+class StartupBanner:
+
+    @staticmethod
+    def render(renderer, session, command_count):
+
+        palette = ThemeManager.get_theme(session.theme)
+
+        version = session.environment["VERSION"]
+
+        width = max(
+            1,
+            min(renderer.terminal_width() - 1, 72)
+        )
+
+        lines = []
+
+        def add(text, color, bold=False):
+
+            for line in wrap(
+                text,
+                width=width
+            ):
+                lines.append(
+                    renderer.colorize(
+                        line,
+                        color,
+                        bold=bold
+                    )
+                )
+
+        lines.append(
+            renderer.divider(session.theme)
+        )
+
+
+        if width >= 57 and renderer.color_supported:
+
+            fox = render_fox(columns=28)
+
+
+            glyph_o = (
+                " ##### ",
+                "##   ##",
+                "##   ##",
+                "##   ##",
+                "##   ##",
+                "##   ##",
+                "##   ##",
+                "##   ##",
+                " ##### "
+            )
+
+            glyph_x = (
+                "##   ##",
+                "##   ##",
+                " ## ## ",
+                "  ###  ",
+                "   #   ",
+                "  ###  ",
+                " ## ## ",
+                "##   ##",
+                "##   ##"
+            )
+
+            glyph_y = (
+                "##   ##",
+                "##   ##",
+                " ## ## ",
+                "  ###  ",
+                "  ###  ",
+                "  ###  ",
+                "  ###  ",
+                "  ###  ",
+                "  ###  "
+            )
+
+            letters = tuple(
+                ("  ".join(row)).replace("#", "\u2588")
+                for row in zip(glyph_o, glyph_x, glyph_y)
+            )
+
+            start_row = max(
+                0, (len(fox) - 11) // 2
+            )
+
+            for index, row in enumerate(fox):
+
+                offset = index - start_row
+
+                if 0 <= offset < len(letters):
+
+                    text = renderer.colorize(
+                        letters[offset],
+                        palette.foreground,
+                        bold=True
+                    )
+
+                elif offset == 10:
+
+                    text = renderer.colorize(
+                        "S H E L L".center(25),
+                        palette.accent,
+                        bold=True
+                    )
+
+                else:
+                    text = ""
+
+                lines.append(row + "   " + text)
+
+        else:
+
+            add(
+                "MOXYSHELL",
+                palette.accent,
+                bold=True
+            )
+
+        add(
+            "Explore. Execute. Evolve.",
+            palette.secondary
+        )
+
+        lines.append(
+            renderer.divider(session.theme)
+        )
+
+        add(
+            f"Version  : {version}",
+            palette.foreground
+        )
+
+        add(
+            f"Commands : {command_count} available",
+            palette.foreground
+        )
+
+        add(
+            f"Theme    : {palette.title}",
+            palette.foreground
+        )
+
+        add(
+            "Mode     : Virtual / Offline",
+            palette.foreground
+        )
+
+        lines.append("")
+
+        add(
+            "MoxyAI   : Local simulation ready",
+            palette.success
+        )
+
+        add(
+            "MozKit   : Workspace presets ready",
+            palette.success
+        )
+
+        lines.append(
+            renderer.divider(session.theme)
+        )
+
+        add(
+            "Type 'help' to discover commands.",
+            palette.secondary
+        )
+
+        add(
+            "Type 'theme' to explore color themes.",
+            palette.secondary
+        )
+
+        lines.append("")
+
+        return "\n".join(lines)
+
+
+def render_prompt(renderer, session):
+
+    palette = ThemeManager.get_theme(
+        session.theme
+    )
+
+    identity = renderer.colorize(
+        f"{session.username}@{session.hostname}",
+        palette.accent,
+        bold=True
+    )
+
+    directory = renderer.colorize(
+        session.current_directory,
+        palette.secondary
+    )
+
+    symbol = renderer.colorize(
+        "$",
+        palette.foreground,
+        bold=True
+    )
+
+    return f"{identity}:{directory} {symbol} "

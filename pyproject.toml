@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+license = "MIT"
+license-files = ["LICENSE"]
+name = "moxyshell"
+version = "0.1.0"
+description = "An offline virtual terminal environment with productivity tools."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+authors = [
+    { name = "Poojana Kaveesh Sellahewa" }
+]
+
+keywords = [
+    "terminal",
+    "shell",
+    "cli",
+    "virtual-filesystem",
+    "offline",
+    "education",
+    "productivity"
+]
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Education",
+    "Topic :: Software Development",
+    "Topic :: Utilities"
+]
+
+[project.scripts]
+moxyshell = "moxyshell.cli:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["moxyshell", "moxyshell.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"moxyshell.services.mozkit" = ["presets.toml"]
