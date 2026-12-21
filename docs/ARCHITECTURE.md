@@ -113,6 +113,7 @@ The presentation layer includes:
 
 - ANSI terminal colors
 - Geometric fox branding
+- Read-only host and Python runtime diagnostics
 - Theme management
 - Width-aware rendering
 - Progress indicators
@@ -122,6 +123,11 @@ The presentation layer includes:
 
 Windows and POSIX keyboard backends provide
 platform-specific input handling.
+
+The startup diagnostics use standard-library platform and CPU-count probes
+through `moxyshell/services/system_info.py`. Missing probe values fall back
+to Unknown. The banner applies its existing width and color handling. No
+host command execution capability is exposed by these diagnostics.
 
 ## Testing Strategy
 
