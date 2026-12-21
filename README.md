@@ -372,6 +372,11 @@ Manual workspace persistence stores unencrypted JSON in
 `~/.moxyshell/state.json`. Conversation memory and command
 history are not persisted.
 
+Command input, argument counts, alias storage and session history have
+explicit resource limits. Older history entries are evicted when the
+history budget is exceeded. See [production readiness](docs/PRODUCTION_READINESS.md)
+for limits and remaining hardening work.
+
 ## Development Roadmap
 
 - [x] Virtual filesystem

@@ -37,3 +37,29 @@ version or publish a new release.
 For privacy, set `MOXYSHELL_HIDE_HOST_INFO=1` before launch to suppress
 startup host diagnostics. These values are read locally for the banner,
 not sent by this feature to a server.
+
+
+## Command and session budgets (development)
+
+| Budget | Limit |
+| --- | ---: |
+| Command length, including whitespace | 65,536 Unicode code points |
+| Arguments per command or expanded stage | 4,096 |
+| Expanded command token payload, including separators | 65,536 code points |
+| Pipeline stages | 16 (existing limit) |
+| Pipeline output | 16 MiB UTF-8 (existing limit) |
+| Session history | 1,000 entries and 1,048,576 code points |
+| Saved or active aliases | 1,000 entries and 1,048,576 combined name/expansion code points |
+
+Excessive command length is rejected before recording history. Invalid but
+bounded syntax may still be recorded, as in v0.1.0. The oldest history
+entries are evicted as either history budget is exceeded. Alias updates
+and restored snapshots must meet the alias storage budget; old snapshots
+that exceed it are rejected without changing active state.
+
+The interactive editor discards an overlong line rather than executing
+a truncated command. Ctrl+U explicitly clears the line and overflow state.
+The plain input fallback still relies on Python's input() and validates
+the result before execution. These limits are not a hard process-memory
+cap, and terminal escape sanitization, virtual filesystem quotas, transfer
+history bounds and calculator review remain separate work.

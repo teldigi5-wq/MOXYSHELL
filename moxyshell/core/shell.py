@@ -3,6 +3,7 @@ from datetime import datetime
 from difflib import get_close_matches
 
 from moxyshell.core.parser import parse_command
+from moxyshell.core.limits import validate_command
 from moxyshell.core.aliases import AliasResolver
 from moxyshell.core.pipeline import PipelineParser
 from moxyshell.core.pipeline_executor import PipelineExecutor
@@ -88,6 +89,11 @@ class MoxyShell:
     def execute(self, raw_input):
         if not self.session.running:
             return "Shell session has ended."
+
+        try:
+            validate_command(raw_input, max_length=PipelineParser.MAX_LENGTH)
+        except (TypeError, ValueError) as error:
+            return f"Error: Invalid input: {error}"
 
         if not raw_input.strip():
             return None

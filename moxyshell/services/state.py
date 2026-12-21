@@ -7,6 +7,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from moxyshell.core.parser import parse_command
+from moxyshell.core.limits import (
+    MAX_ALIASES as SESSION_MAX_ALIASES,
+    validate_alias_budget
+)
 from moxyshell.vfs.filesystem import VirtualFileSystem
 from moxyshell.vfs.models import VirtualFile, VirtualDirectory
 from moxyshell.ui.themes import ThemeManager
@@ -19,7 +23,7 @@ class StateStore:
     MAX_SIZE = 16 * 1024 * 1024
     MAX_DEPTH = 64
     MAX_NODES = 10000
-    MAX_ALIASES = 1000
+    MAX_ALIASES = SESSION_MAX_ALIASES
 
     DEFAULT_PATH = (
         Path.home()
@@ -303,6 +307,8 @@ class StateStore:
 
             if target is None:
                 raise ValueError("Empty alias expansion")
+
+        validate_alias_budget(aliases)
 
         candidate = VirtualFileSystem()
         candidate.root = root
