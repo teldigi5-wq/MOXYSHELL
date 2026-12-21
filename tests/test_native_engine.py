@@ -1,0 +1,93 @@
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from moxyshell import cli
+from moxyshell.services import native
+
+
+class NativeEngineTests(unittest.TestCase):
+    def test_windows_resolves_system_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+            path.parent.mkdir(parents=True)
+            path.touch()
+            with patch.dict(os.environ, {"SystemRoot": tmp}):
+                shell = native.resolve_native_shell("win32")
+            self.assertEqual(shell.argv, (str(path), "-NoLogo", "-NoProfile"))
+
+    def test_windows_rejects_relative_system_root(self):
+        with patch.dict(os.environ, {"SystemRoot": "relative"}):
+            with self.assertRaises(OSError):
+                native.resolve_native_shell("win32")
+
+    def test_linux_prefers_bash(self):
+        with patch("os.access", return_value=True):
+            self.assertEqual(native.resolve_native_shell("linux").argv,
+                             ("/bin/bash", "--noprofile", "--norc", "-i"))
+
+    def test_linux_fallback(self):
+        with patch("os.access", side_effect=(False, True)):
+            self.assertEqual(native.resolve_native_shell("linux").argv, ("/bin/sh", "-i"))
+
+    def test_macos_prefers_zsh(self):
+        with patch("os.access", return_value=True):
+            self.assertEqual(native.resolve_native_shell("darwin").argv, ("/bin/zsh", "-f", "-i"))
+
+    def test_unsupported_platform(self):
+        with self.assertRaisesRegex(OSError, "No supported"):
+            native.resolve_native_shell("unknown")
+
+    def test_posix_replaces_process(self):
+        shell = native.NativeShell("Bash", ("/bin/bash", "-i"))
+        with patch.object(sys, "platform", "linux"), patch("os.execv") as execute:
+            with self.assertRaises(OSError):
+                native.launch_native(shell)
+        execute.assert_called_once_with("/bin/bash", shell.argv)
+
+    def test_windows_inherits_console_and_returns_exit_code(self):
+        shell = native.NativeShell("PowerShell", ("powershell.exe", "-NoProfile"))
+        with patch.object(sys, "platform", "win32"), patch("subprocess.Popen") as popen:
+            child = popen.return_value.__enter__.return_value
+            child.wait.side_effect = [KeyboardInterrupt(), 7]
+            self.assertEqual(native.launch_native(shell), 7)
+        popen.assert_called_once_with(shell.argv, shell=False)
+
+    def test_default_mode_still_virtual(self):
+        with patch.object(cli, "MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
+            self.assertEqual(cli.main([]), 0)
+            virtual.return_value.run.assert_called_once()
+            launch.assert_not_called()
+
+    def test_native_requires_interactive_terminal(self):
+        with patch.object(native, "interactive_terminal", return_value=False), \
+                patch.object(native, "launch_native") as launch, redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["--native"]), 2)
+            launch.assert_not_called()
+
+    def test_native_banner_truthful_and_separate(self):
+        shell = native.NativeShell("Bash", ("/bin/bash", "-i"))
+        output = io.StringIO()
+        with patch.object(native, "interactive_terminal", return_value=True), \
+                patch.object(native, "resolve_native_shell", return_value=shell), \
+                patch.object(native, "launch_native", return_value=0), \
+                patch.object(cli, "MoxyShell") as virtual, redirect_stdout(output):
+            self.assertEqual(cli.main(["--native"]), 0)
+        virtual.assert_not_called()
+        self.assertIn("Native / Real system", output.getvalue())
+        self.assertIn("can change or delete real files", output.getvalue())
+        self.assertNotIn("Local simulation ready", output.getvalue())
+
+    def test_module_exit_status_when_piped(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "moxyshell", "--native"],
+            input="", text=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("requires an interactive terminal", result.stderr)

@@ -180,3 +180,19 @@ outside the installed package.
 
 The configured CI matrix runs source tests, builds the
 wheel and verifies a separate installation.
+
+
+## Native mode and AI gateway (development)
+
+`moxyshell --native` requires an interactive terminal. The application
+renders the startup banner with a real-system warning and delegates to a
+known platform shell (Windows PowerShell, Bash or Zsh with POSIX sh as
+fallback). Native shell commands, history, process lifecycle and real
+filesystem changes follow that shell's semantics and OS permissions;
+the virtual registry and its data are not used in this mode.
+
+Separately, `moxyshell ai` makes one explicitly requested text-only
+chat-completion request using the standard library. The caller chooses
+the model, base endpoint and optional environment variable containing
+a bearer key. It does not read project files, attach shell history,
+invoke tools or execute model output. See [Native mode and AI](NATIVE_AI.md).

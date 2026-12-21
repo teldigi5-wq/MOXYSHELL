@@ -6,7 +6,7 @@
 
 ### Explore. Execute. Evolve.
 
-An offline, cross-platform virtual terminal environment built with Python.
+A cross-platform terminal project with an offline virtual shell, opt-in native shell and AI connectivity (development branch).
 
 [![MOXYSHELL CI](https://github.com/teldigi5-wq/MOXYSHELL/actions/workflows/ci.yml/badge.svg)](https://github.com/teldigi5-wq/MOXYSHELL/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
@@ -14,7 +14,7 @@ An offline, cross-platform virtual terminal environment built with Python.
 ![Version](https://img.shields.io/badge/version-0.1.0-FF8D42)
 ![Commands](https://img.shields.io/badge/commands-58-FF8D42)
 ![Dependencies](https://img.shields.io/badge/runtime_dependencies-zero-success)
-![Mode](https://img.shields.io/badge/mode-offline-success)
+![Mode](https://img.shields.io/badge/modes-virtual%20%7C%20native-success)
 
 </div>
 
@@ -29,8 +29,9 @@ It combines a simulated filesystem, an offline rule-based
 assistant, workspace provisioning, mathematical tools and
 an interactive terminal interface in one environment.
 
-MOXYSHELL is not a replacement for an operating system
-shell. Its filesystem and download operations are virtual.
+The released v0.1.0 is a virtual terminal. Current development adds an
+explicit native mode that hands control to the operating system's shell,
+plus an opt-in text-only AI gateway. Virtual mode remains the default.
 
 ## Features
 
@@ -164,6 +165,12 @@ python main.py
 ```
 
 MOXYSHELL is not currently published to PyPI.
+
+## Native mode and AI (unreleased development)
+
+See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
+boundaries and supported endpoints. These features are not present in the
+published v0.1.0 package.
 
 ## Quick Start
 
@@ -348,16 +355,20 @@ environment and repeats the complete regression suite.
 
 - [Complete command reference](docs/COMMANDS.md)
 - [System architecture](docs/ARCHITECTURE.md)
+- [Native mode and AI integration](docs/NATIVE_AI.md)
 - [Production-readiness roadmap](docs/PRODUCTION_READINESS.md)
 - [MozKit documentation](docs/MOZKIT.md)
 - [Contribution guidelines](CONTRIBUTING.md)
 
 ## Safety and Scope
 
-MOXYSHELL is an educational virtual terminal environment.
+The default virtual mode is an educational terminal environment. Native
+mode explicitly delegates to a real OS shell with the current user's
+rights; it is not a sandbox. The separate AI command sends only the supplied
+prompt to the selected endpoint and never executes returned model text.
 
 - Downloads are simulated.
-- MoxyAI operates offline.
+- The virtual MoxyAI simulation operates offline. The opt-in AI gateway can contact a user-selected endpoint.
 - MozKit provisions virtual workspaces.
 - Mathematical expressions are evaluated through a
   restricted calculation engine.

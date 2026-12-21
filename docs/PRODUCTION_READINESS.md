@@ -18,13 +18,16 @@ scope: educational and offline virtual-shell productivity.
 
 ## Non-goals until separately reviewed
 
-- Arbitrary host process execution, OS administration or untrusted plugin execution.
+- Automatic model-driven host process execution, privilege escalation or untrusted plugin execution.
 - Claims of isolation from malicious code running in the same Python process.
 - Telemetry, network transfers or autonomous AI execution by default.
 - Production certification based only on a test count.
 
-Host filesystem integration, if requested later, needs an explicit design,
-permission boundaries and a dedicated review before implementation.
+Explicit native shell handoff gives the human user the operating system's
+existing permissions. It is not a sandbox and the virtual resource budgets
+do not constrain native commands. Any future AI-driven host actions or
+integrated real filesystem tools require a separate permission design and
+review before implementation.
 
 ## Current status
 
@@ -63,3 +66,14 @@ The plain input fallback still relies on Python's input() and validates
 the result before execution. These limits are not a hard process-memory
 cap, and terminal escape sanitization, virtual filesystem quotas, transfer
 history bounds and calculator review remain separate work.
+
+
+## Native/AI initial development gate
+
+- Default launch remains virtual; real shell requires explicit `--native`.
+- Native mode requires interactive input and output and warns of real changes.
+- AI requests require an explicit CLI invocation and send only the chosen prompt.
+- No redirects, automatic proxy configuration, tool execution or stored credentials.
+- Local HTTP or remote HTTPS only; bounded response size and per-operation timeout.
+- Validate real Windows, Linux and macOS terminal behavior, local and remote
+  provider compatibility, and review the security boundaries before release.
