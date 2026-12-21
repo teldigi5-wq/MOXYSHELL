@@ -78,7 +78,6 @@ def conversation_response(model, messages, *, base_url, api_key_env=None, timeou
     result = gateway._request_json(
         base_url, f"models/{model}:generateContent", api_key_env=api_key_env,
         timeout=timeout, gemini=True,
-        body={"contents": contents, "generationConfig": {"maxOutputTokens": max_tokens,
-                                                         "candidateCount": 1}},
+        body={"contents": contents, "generationConfig": {"maxOutputTokens": max_tokens}},
     )
     return parse_response(result)

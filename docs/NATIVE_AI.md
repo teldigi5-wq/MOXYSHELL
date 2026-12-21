@@ -174,8 +174,9 @@ It does not paginate automatically or guarantee access to a particular
 model. Known model IDs can be entered directly.
 
 The adapter sends explicit text and bounded retained history, maps assistant
-messages to Google's model role, and requests one candidate with
-`maxOutputTokens` set to the CLI limit. Thinking can consume tokens in that
+messages to Google's model role, and expects one candidate with
+`maxOutputTokens` set to the CLI limit. It leaves candidate count at the
+provider default because Gemini 3 and 4 do not support that parameter. Thinking can consume tokens in that
 limit. Thought metadata is not displayed or retained. Tool calls, non-text
 parts, blocked or unsuccessful responses are rejected. Token-limit partial
 responses are not retained in history. No tools, provider-side conversation

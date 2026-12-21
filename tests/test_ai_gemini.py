@@ -42,7 +42,7 @@ class GeminiTests(unittest.TestCase):
             {"role": "user", "parts": [{"text": "hello"}]},
             {"role": "model", "parts": [{"text": "old"}]},
             {"role": "user", "parts": [{"text": "new"}]},
-        ], "generationConfig": {"maxOutputTokens": 128, "candidateCount": 1}})
+        ], "generationConfig": {"maxOutputTokens": 128}})
 
     def test_model_listing_filters_generation_and_returns_first_page(self):
         values, req = self.request(lambda: p.list_models("gemini", api_key_env=KEY), {
