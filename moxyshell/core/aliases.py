@@ -1,4 +1,5 @@
 from moxyshell.core.parser import parse_command
+from moxyshell.core.limits import validate_arguments
 
 
 class AliasResolver:
@@ -11,6 +12,7 @@ class AliasResolver:
         current_name = name
         current_arguments = list(arguments)
 
+        validate_arguments(current_name, current_arguments)
         visited = set()
 
         for _ in range(cls.MAX_DEPTH):
@@ -39,6 +41,7 @@ class AliasResolver:
             current_arguments = (
                 extra_arguments + current_arguments
             )
+            validate_arguments(current_name, current_arguments)
 
         if current_name not in aliases:
             return current_name, current_arguments

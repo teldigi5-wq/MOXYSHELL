@@ -1,7 +1,10 @@
 import shlex
 
+from moxyshell.core.limits import validate_command, validate_arguments
+
 
 def parse_command(raw_input: str):
+    validate_command(raw_input)
     raw_input = raw_input.strip()
 
     if not raw_input:
@@ -18,4 +21,5 @@ def parse_command(raw_input: str):
     command = parts[0].lower()
     arguments = parts[1:]
 
+    validate_arguments(command, arguments)
     return command, arguments

@@ -2,6 +2,10 @@ import shlex
 
 from dataclasses import dataclass
 
+from moxyshell.core.limits import (
+    MAX_COMMAND_LENGTH, validate_command, validate_arguments
+)
+
 
 @dataclass(frozen=True)
 class PipelinePlan:
@@ -28,7 +32,7 @@ class PipelineParser:
 
     MAX_STAGES = 16
 
-    MAX_LENGTH = 65536
+    MAX_LENGTH = MAX_COMMAND_LENGTH
 
     @staticmethod
     def _scan(source):
@@ -142,17 +146,7 @@ class PipelineParser:
     @classmethod
     def parse(cls, source):
 
-        if not isinstance(source, str):
-
-            raise TypeError(
-                "Pipeline input must be a string"
-            )
-
-        if len(source) > cls.MAX_LENGTH:
-
-            raise ValueError(
-                "Maximum command length exceeded"
-            )
+        validate_command(source, max_length=cls.MAX_LENGTH)
 
         if not source.strip():
 
@@ -271,6 +265,8 @@ class PipelineParser:
                 raise ValueError(
                     "Missing pipeline command"
                 )
+
+            validate_arguments(tokens[0], tokens[1:])
 
         return PipelinePlan(
             stages=tuple(stages),

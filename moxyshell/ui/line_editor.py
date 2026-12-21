@@ -9,6 +9,7 @@ from contextlib import ExitStack
 from moxyshell.core.completion import CompletionEngine
 from moxyshell.core.history import HistoryNavigator
 from moxyshell.core.line_buffer import LineBuffer
+from moxyshell.core import limits
 from moxyshell.ui.posix_keys import PosixKeyReader
 
 
@@ -168,33 +169,30 @@ class InteractiveLineEditor:
             width - prompt_width - 1
         )
 
-        start = 0
+        start = buffer.cursor
+        cursor_width = 0
 
-        while (
-            start < buffer.cursor
-            and self.display_width(
-                buffer.text[start:buffer.cursor]
-            ) >= available
-        ):
-            start += 1
-
-        visible = ""
-
-        for character in buffer.text[start:]:
-
-            candidate = visible + character
-
-            if self.display_width(candidate) > available:
+        # Walk only the portion needed for the visible viewport, rather
+        # than repeatedly measuring an entire long command.
+        while start > 0:
+            char_width = self.character_width(buffer.text[start - 1])
+            if cursor_width + char_width >= available:
                 break
+            start -= 1
+            cursor_width += char_width
 
-            visible = candidate
+        visible = []
+        visible_width = 0
+        for index in range(start, len(buffer.text)):
+            character = buffer.text[index]
+            char_width = self.character_width(character)
+            if visible_width + char_width > available:
+                break
+            visible.append(character)
+            visible_width += char_width
 
-        cursor_column = (
-            prompt_width
-            + self.display_width(
-                buffer.text[start:buffer.cursor]
-            )
-        )
+        visible = "".join(visible)
+        cursor_column = prompt_width + cursor_width
 
         self.output.write(
             "\r\033[2K" + prompt + visible
@@ -249,6 +247,7 @@ class InteractiveLineEditor:
     def _read_interactive(self, prompt, read_key):
 
         buffer = LineBuffer()
+        overflow = False
 
         history = HistoryNavigator(
             self.shell.session.get_history()
@@ -261,6 +260,11 @@ class InteractiveLineEditor:
             key = read_key()
 
             if key in ("\r", "\n"):
+
+                if overflow:
+                    self.output.write("\nError: Maximum command length exceeded; input discarded.\n")
+                    self.output.flush()
+                    return ""
 
                 buffer.end()
 
@@ -276,6 +280,15 @@ class InteractiveLineEditor:
 
             if key in ("\x1a", "\x04") and not buffer.text:
                 raise EOFError
+
+            if overflow:
+                # Drain the rest of this line. Never execute a truncated
+                # command; Ctrl+U explicitly starts a fresh command.
+                if key == "\x15":
+                    overflow = False
+                    buffer.clear()
+                    self.redraw(prompt, buffer)
+                continue
 
             if key == "\x08":
 
@@ -327,6 +340,10 @@ class InteractiveLineEditor:
                         )
                     )
 
+                    if len(completion.text) > limits.MAX_COMMAND_LENGTH:
+                        overflow = True
+                        continue
+
                     buffer.replace(completion.text)
 
                     if len(completion.candidates) > 1:
@@ -341,6 +358,9 @@ class InteractiveLineEditor:
 
             elif len(key) == 1 and key.isprintable():
 
+                if len(buffer.text) >= limits.MAX_COMMAND_LENGTH:
+                    overflow = True
+                    continue
                 buffer.insert(key)
 
             self.redraw(prompt, buffer)

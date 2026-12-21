@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from time import monotonic
 
+from moxyshell.core import limits
+
 
 @dataclass
 class ShellSession:
@@ -34,10 +36,20 @@ class ShellSession:
     )
 
     def add_history(self, command: str):
+        limits.validate_command(command)
         command = command.strip()
 
-        if command:
-            self.history.append(command)
+        if not command:
+            return
+
+        self.history.append(command)
+        # Retain the newest entries within both the count and text budgets.
+        total = sum(map(len, self.history))
+        while (
+            len(self.history) > limits.MAX_HISTORY_ENTRIES
+            or total > limits.MAX_HISTORY_CHARS
+        ):
+            total -= len(self.history.pop(0))
 
     def get_history(self):
         return self.history.copy()
@@ -69,6 +81,10 @@ class ShellSession:
         if any(char.isspace() for char in name):
             raise ValueError("Alias cannot contain spaces")
 
+        limits.validate_command(command)
+        proposed = dict(self.aliases)
+        proposed[name] = command
+        limits.validate_alias_budget(proposed)
         self.aliases[name] = command
 
     def remove_alias(self, name: str):
