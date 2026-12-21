@@ -175,7 +175,9 @@ and inspect offline resource diagnostics with `moxyshell doctor`.
 Use `moxyshell ai-chat --profile PROFILE_NAME` for an interactive, bounded
 in-memory conversation. Add `--stream` for live SSE text output on compatible providers.
 Switch saved profiles with `/switch NAME` inside chat; the prior context is cleared.
-AI responses remain text-only.
+AI responses remain text-only. The dedicated `--provider openai` adapter
+uses the official Responses API in buffered mode; the existing compatible
+provider is unchanged.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the

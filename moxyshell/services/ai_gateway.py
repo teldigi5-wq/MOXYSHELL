@@ -65,7 +65,7 @@ def endpoint_url(base_url, *, resource="chat/completions"):
             loopback = host.lower() == "localhost"
         if not loopback:
             raise AIError("Remote AI endpoints require HTTPS")
-    if resource not in ("chat/completions", "models"):
+    if resource not in ("chat/completions", "models", "responses"):
         raise AIError("Unsupported AI endpoint resource")
     return base_url.rstrip("/") + "/" + resource
 

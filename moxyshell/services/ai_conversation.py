@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import sys
 
-from moxyshell.services import ai_gateway as gateway, ai_profiles
+from moxyshell.services import ai_gateway as gateway, ai_profiles, ai_providers
 
 DEFAULT_HISTORY_TURNS = 8
 
@@ -17,8 +17,9 @@ class ConversationReply:
 class Conversation:
     def __init__(self, model, *, base_url=gateway.DEFAULT_BASE_URL, api_key_env=None,
                  timeout=30, max_tokens=gateway.DEFAULT_MAX_TOKENS,
-                 history_turns=DEFAULT_HISTORY_TURNS, stream=False, profile_name=None):
-        gateway.validate_chat_options(model, base_url, timeout, max_tokens)
+                 history_turns=DEFAULT_HISTORY_TURNS, stream=False, profile_name=None, provider=ai_providers.COMPATIBLE):
+        ai_providers.validate(provider, model, base_url=base_url, api_key_env=api_key_env,
+                              timeout=timeout, max_tokens=max_tokens, stream=stream)
         if type(history_turns) is not int or not 0 <= history_turns <= gateway.MAX_HISTORY_TURNS:
             raise gateway.AIError("History turns must be between 0 and 16")
         self.model = model
@@ -29,6 +30,7 @@ class Conversation:
         self.history_turns = history_turns
         self.stream = stream
         self.profile_name = profile_name
+        self.provider = provider
         self._turns = []
 
     @property
@@ -41,26 +43,32 @@ class Conversation:
 
     def switch_profile(self, name, profile_store):
         profile = profile_store.get(name)
-        gateway.validate_chat_options(profile.model, profile.base_url, self.timeout, self.max_tokens)
+        ai_providers.validate(profile.provider, profile.model, base_url=profile.base_url,
+                              api_key_env=profile.api_key_env, timeout=self.timeout,
+                              max_tokens=self.max_tokens, stream=self.stream)
         self.reset()
         self.model = profile.model
         self.base_url = profile.base_url
         self.api_key_env = profile.api_key_env
         self.profile_name = name
+        self.provider = profile.provider
 
     def switch_model(self, model):
-        gateway.validate_chat_options(model, self.base_url, self.timeout, self.max_tokens)
+        ai_providers.validate(self.provider, model, base_url=self.base_url,
+                              api_key_env=self.api_key_env, timeout=self.timeout,
+                              max_tokens=self.max_tokens, stream=self.stream)
         self.reset()
         self.model = model
         self.profile_name = None
 
     def models(self):
-        return gateway.list_models(base_url=self.base_url, api_key_env=self.api_key_env,
+        return ai_providers.list_models(self.provider, base_url=self.base_url, api_key_env=self.api_key_env,
                                    timeout=self.timeout)
 
     def info(self):
         return "\n".join([
             f"Profile: {gateway.terminal_text(self.profile_name) if self.profile_name else '(explicit model)'}",
+            f"Provider: {self.provider}",
             f"Model: {self.model}",
             f"Endpoint: {gateway.terminal_text(self.base_url)}",
             f"Authorization: {'environment variable configured' if self.api_key_env else 'none configured'}",
@@ -97,9 +105,9 @@ class Conversation:
         if self.stream:
             if on_text is None:
                 raise gateway.AIError("Streaming requires a text output callback")
-            result = gateway.stream_response(self.model, messages, on_text=on_text, **options)
+            result = ai_providers.stream_response(self.provider, self.model, messages, on_text=on_text, **options)
         else:
-            result = gateway.conversation_response(self.model, messages, **options)
+            result = ai_providers.conversation_response(self.provider, self.model, messages, **options)
         # Incomplete or blank answers never become part of future prompts.
         retained = (self.history_turns > 0 and not result.truncated and bool(result.text.strip())
                     and len(prompt) + len(result.text) <= gateway.MAX_CONTEXT_CHARS)
@@ -169,6 +177,7 @@ def _control(conversation, command):
 
 def run(conversation):
     print("MOXYSHELL AI CHAT (text only)")
+    print(f"Provider: {conversation.provider}")
     print(f"Model: {conversation.model}")
     print(f"Endpoint: {gateway.terminal_text(conversation.base_url)}")
     print(f"History: up to {conversation.history_turns} completed turns, in memory only")

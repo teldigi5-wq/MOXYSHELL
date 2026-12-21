@@ -5,7 +5,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from moxyshell.services import ai_gateway
+from moxyshell.services import ai_gateway, ai_providers
 
 MAX_PROFILE_BYTES = 8192
 MAX_PROFILES = 128
@@ -20,12 +20,15 @@ class ProfileError(ai_gateway.AIError):
 @dataclass(frozen=True)
 class AIProfile:
     model: str
-    base_url: str = ai_gateway.DEFAULT_BASE_URL
+    base_url: str | None = None
     api_key_env: str | None = None
+    provider: str = ai_providers.COMPATIBLE
 
     def __post_init__(self):
         if not ai_gateway._valid_model(self.model):
             raise ProfileError("Provide a valid model name")
+        object.__setattr__(self, "base_url", ai_providers.resolve_endpoint(
+            self.provider, self.base_url, self.api_key_env))
         if not isinstance(self.base_url, str) or len(self.base_url) > 2048 or not self.base_url.isprintable():
             raise ProfileError("Invalid profile base URL")
         ai_gateway.endpoint_url(self.base_url)
@@ -67,7 +70,12 @@ class ProfileStore:
             raise ProfileError("Invalid AI profile")
         if len(self.names()) >= MAX_PROFILES:
             raise ProfileError("Too many AI profiles")
-        payload = json.dumps({"version": 1, **asdict(profile)}, ensure_ascii=True).encode("utf-8")
+        data = asdict(profile)
+        version = 2
+        if profile.provider == ai_providers.COMPATIBLE:
+            version = 1
+            data.pop("provider")
+        payload = json.dumps({"version": version, **data}, ensure_ascii=True).encode("utf-8")
         if len(payload) > MAX_PROFILE_BYTES:
             raise ProfileError("AI profile exceeds size limit")
         created = False
@@ -103,10 +111,19 @@ class ProfileStore:
             data = json.loads(payload)
         except (ValueError, RecursionError):
             raise ProfileError("Invalid AI profile data") from None
-        if (not isinstance(data, dict) or set(data) != {"version", "model", "base_url", "api_key_env"}
-                or type(data["version"]) is not int or data["version"] != 1):
+        fields = {"version", "model", "base_url", "api_key_env"}
+        if not isinstance(data, dict) or type(data.get("version")) is not int:
             raise ProfileError("Unsupported AI profile format")
-        return AIProfile(data["model"], data["base_url"], data["api_key_env"])
+        if data["version"] == 1 and set(data) == fields:
+            provider = ai_providers.COMPATIBLE
+        elif data["version"] == 2 and set(data) == fields | {"provider"}:
+            provider = data["provider"]
+        else:
+            raise ProfileError("Unsupported AI profile format")
+        if not isinstance(data["base_url"], str):
+            raise ProfileError("Invalid saved endpoint")
+        return AIProfile(data["model"], data["base_url"], data["api_key_env"], provider)
+
 
     def remove(self, name):
         path = self._path(name)
