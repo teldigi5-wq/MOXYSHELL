@@ -26,10 +26,17 @@ Explicit native mode refuses non-interactive input/output.
 
 ## Local AI
 
-Start Ollama separately, ensure the desired model is installed, then run:
+Start Ollama separately, then discover the model IDs advertised by the server:
 
 ```bash
-moxyshell ai --model qwen3.5:9b "Explain what git status does."
+moxyshell ai-models
+```
+
+Choose an installed chat model from that list (embedding-only models are not
+chat models). For example, if the server advertises `qwen3.5:4b-q4_K_M`:
+
+```bash
+moxyshell ai --model qwen3.5:4b-q4_K_M --timeout 120 --max-tokens 4096 "Explain what git status does."
 ```
 
 The default base URL is `http://127.0.0.1:11434/v1`; substitute a model
@@ -37,6 +44,7 @@ actually installed on your machine. For another compatible local server,
 specify its base URL (not the full chat completions endpoint):
 
 ```bash
+moxyshell ai-models --base-url http://127.0.0.1:1234/v1
 moxyshell ai --base-url http://127.0.0.1:1234/v1 --model my-model "Hello"
 ```
 
@@ -48,6 +56,12 @@ Use the name of that variable, never its value, as a command argument:
 ```bash
 moxyshell ai --base-url https://api.openai.com/v1 --model YOUR_MODEL --api-key-env OPENAI_API_KEY "Explain a shell pipeline."
 ```
+
+To list advertised models on a compatible provider, use `ai-models` with the
+same `--base-url`, `--api-key-env` and `--timeout` options. Discovery sends a
+GET request to `/models`, without a prompt. It does not install models, test
+chat capabilities, or follow provider pagination. Some servers do not support
+this endpoint; an explicit model ID can still be used for chat.
 
 Replace the model with one your provider supports. The first adapter supports
 the OpenAI-compatible chat completions JSON subset, including text responses
@@ -69,7 +83,11 @@ incur charges under the user's provider account.
 - Prompts passed on a command line can be visible in shell history and process
   listings. Do not include secrets.
 - Prompts are limited to 32,768 Unicode code points; responses to 1 MiB.
-  The requested output budget is 2,048 tokens. Default network timeout is
+  The default requested output budget is 2,048 tokens; `--max-tokens`
+  accepts 1–8,192. The provider may enforce a lower limit. When it reports
+  `finish_reason: length`, a warning is written to stderr; the partial text
+  remains on stdout. Discovery accepts at most 1,000 model entries.
+  Default network timeout is
   30 seconds per socket operation (not an absolute wall-clock deadline).
 - Response text is printed after filtering terminal control characters.
   It may still contain misleading content. It is not interpreted as code.

@@ -15,9 +15,16 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        self.server.requests.append((self.path, dict(self.headers), None))
+        self.respond()
+
     def do_POST(self):
         raw = self.rfile.read(int(self.headers["Content-Length"]))
         self.server.requests.append((self.path, dict(self.headers), json.loads(raw)))
+        self.respond()
+
+    def respond(self):
         if self.server.redirect:
             self.send_response(307)
             self.send_header("Location", "/redirect-target")
@@ -85,6 +92,59 @@ class GatewayTests(unittest.TestCase):
                 gateway.chat("model", "prompt", base_url=self.url, api_key_env="MISSING")
         self.assertEqual(self.server.requests, [])
 
+    def test_model_discovery_get_only_sorted_unique(self):
+        self.server.payload = json.dumps({
+            "data": [{"id": "z:4b"}, {"id": "a:7b"}, {"id": "z:4b"}]
+        }).encode()
+        self.assertEqual(gateway.list_models(base_url=self.url), ("a:7b", "z:4b"))
+        path, headers, body = self.server.requests[0]
+        self.assertEqual(path, "/v1/models")
+        self.assertIsNone(body)
+        self.assertNotIn("Authorization", headers)
+
+    def test_discovery_auth_and_redirect_guard(self):
+        self.server.redirect = True
+        with patch.dict(os.environ, {"MOXY_TEST_KEY": "test-token"}):
+            with self.assertRaisesRegex(gateway.AIError, "HTTP 307"):
+                gateway.list_models(base_url=self.url, api_key_env="MOXY_TEST_KEY")
+        self.assertEqual(len(self.server.requests), 1)
+        self.assertEqual(self.server.requests[0][1]["Authorization"], "Bearer test-token")
+
+    def test_model_discovery_empty(self):
+        self.server.payload = b'{"data":[]}'
+        self.assertEqual(gateway.list_models(base_url=self.url), ())
+
+    def test_model_discovery_invalid_response(self):
+        for payload in (b'{"models":[]}', b'{"data":[null]}', b'{"data":[{"id":12}]}',
+                        json.dumps({"data": [{"id": "evil\x1b[31m"}]}).encode()):
+            with self.subTest(payload=payload):
+                self.server.payload = payload
+                with self.assertRaises(gateway.AIError):
+                    gateway.list_models(base_url=self.url)
+
+    def test_model_discovery_entry_limit(self):
+        self.server.payload = b'{"data":[{"id":"a"},{"id":"b"}]}'
+        with patch.object(gateway, "MAX_MODELS", 1):
+            with self.assertRaisesRegex(gateway.AIError, "entry limit"):
+                gateway.list_models(base_url=self.url)
+
+    def test_configurable_output_limit_and_truncation(self):
+        self.server.payload = b'{"choices":[{"message":{"content":"partial"},"finish_reason":"length"}]}'
+        result = gateway.chat_response("model", "prompt", base_url=self.url, max_tokens=4096)
+        self.assertEqual(result, gateway.ChatResult("partial", True))
+        self.assertEqual(self.server.requests[0][2]["max_tokens"], 4096)
+
+    def test_truncated_null_content(self):
+        self.server.payload = b'{"choices":[{"message":{"content":null},"finish_reason":"length"}]}'
+        self.assertEqual(gateway.chat_response("model", "prompt", base_url=self.url),
+                         gateway.ChatResult("", True))
+
+    def test_token_limit_rejected_before_request(self):
+        for value in (0, 8193, 1.5, True):
+            with self.subTest(value=value), self.assertRaises(gateway.AIError):
+                gateway.chat("model", "prompt", base_url=self.url, max_tokens=value)
+        self.assertEqual(self.server.requests, [])
+
 
 class GatewayValidationTests(unittest.TestCase):
     def test_requires_tls_for_remote(self):
@@ -116,7 +176,7 @@ class GatewayValidationTests(unittest.TestCase):
         self.assertEqual(gateway.terminal_text("a\ud800\x9b\r\nb"), "a\nb")
 
     def test_cli_ai_text_only(self):
-        with patch.object(gateway, "chat", return_value="echo hello") as chat, \
+        with patch.object(gateway, "chat_response", return_value=gateway.ChatResult("echo hello")) as chat, \
                 patch.object(cli.native, "launch_native") as launch, redirect_stdout(io.StringIO()) as output:
             self.assertEqual(cli.main(["ai", "--model", "local", "help"]), 0)
         self.assertEqual(output.getvalue().strip(), "echo hello")
@@ -124,7 +184,24 @@ class GatewayValidationTests(unittest.TestCase):
         launch.assert_not_called()
 
     def test_cli_failure_has_nonzero_status(self):
-        with patch.object(gateway, "chat", side_effect=gateway.AIError("Unavailable")), \
+        with patch.object(gateway, "chat_response", side_effect=gateway.AIError("Unavailable")), \
                 redirect_stderr(io.StringIO()) as output:
             self.assertEqual(cli.main(["ai", "--model", "local", "help"]), 1)
         self.assertIn("Unavailable", output.getvalue())
+
+    def test_cli_models_only(self):
+        with patch.object(gateway, "list_models", return_value=("one", "two")) as discover, \
+                patch.object(gateway, "chat_response") as chat, \
+                redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cli.main(["ai-models"]), 0)
+        self.assertEqual(output.getvalue(), "one\ntwo\n")
+        discover.assert_called_once()
+        chat.assert_not_called()
+
+    def test_cli_truncation_warning_on_stderr(self):
+        with patch.object(gateway, "chat_response", return_value=gateway.ChatResult("partial", True)) as chat, \
+                redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(cli.main(["ai", "--model", "local", "--max-tokens", "4096", "help"]), 0)
+        self.assertEqual(output.getvalue(), "partial\n")
+        self.assertIn("output limit", errors.getvalue())
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
