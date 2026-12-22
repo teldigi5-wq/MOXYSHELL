@@ -397,23 +397,39 @@ def _rank_pages(pages, terms):
     results = []
     for page in pages:
         text = web._clean(page["text"])
-        words = list(re.finditer(r"\w+", text))
-        matched = [match for match in words if match.group().casefold() in terms]
-        coverage = {match.group().casefold() for match in matched}
+        # Keep only the offsets of matching words, rather than every match
+        # object in the page. Fold each word once, including non-matches.
+        matched = []
+        coverage = set()
+        for match in re.finditer(r"\w+", text):
+            word = match.group().casefold()
+            if word in terms:
+                matched.append(match.start())
+                coverage.add(word)
         if not coverage:
             continue
         # Coverage outranks repetition; only full-word matches count.
         # Evaluate bounded windows around each matching word, preferring
         # greater term coverage and substantive context over navigation labels.
         best = None
-        for match in matched:
-            left = max(0, match.start() - 180)
+        previous_left = None
+        for offset in matched:
+            left = max(0, offset - 180)
+            # The earliest matches may share the same window; ties keep
+            # the first window, so do not score identical slices repeatedly.
+            if left == previous_left:
+                continue
+            previous_left = left
             right = min(len(text), left + 480)
             window = text[left:right]
             window_terms = set(re.findall(r"\w+", window.casefold()))
             quality = (len(terms & window_terms), min(len(window_terms), 40))
             if best is None or quality > best[0]:
                 best = quality, ("…" if left else "") + window + ("…" if right < len(text) else "")
+                # This score cannot be exceeded; a later tie cannot replace
+                # the first best window. The full-page count is already known.
+                if quality == (len(terms), 40):
+                    break
         results.append((len(coverage), min(len(matched), 20), page["url"], best[1], page["truncated"]))
     results.sort(key=lambda row: (-row[0], -row[1], row[2]))
     return results
