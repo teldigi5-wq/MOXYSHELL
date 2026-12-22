@@ -49,8 +49,8 @@ destructive-capable; type `exit` to leave. The implementation has automated
 regression coverage. Owner Windows 11 validation on `e3cc7c2` confirmed an
 elevated PowerShell token; Linux/macOS live elevation remains pending; all four PR #41 CI jobs passed.
 
-**Release status:** v0.1.0 Alpha is the published release. This branch
-prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
+**Release status:** v0.1.0 Alpha is the published release. The consolidated
+`main` candidate is version 0.2.0b1 (Beta 1); it is not a published beta or a
 production-ready release. See the [development stages](#development-roadmap)
 and [release gates](docs/PRODUCTION_READINESS.md).
 
@@ -67,6 +67,8 @@ production-readiness claim. See the [full release gates](docs/PRODUCTION_READINE
 | Lean CLI startup | [PR #40](https://github.com/teldigi5-wq/MOXYSHELL/pull/40): Windows 1,210 tests discovered (6 skipped), all four CI jobs passed |
 | Offline FTS5 and native root mode | [PR #41](https://github.com/teldigi5-wq/MOXYSHELL/pull/41): Windows 1,225 tests discovered (6 skipped), all four CI jobs passed, live offline search and Administrator token verified |
 | Selectable native shells | [PR #42](https://github.com/teldigi5-wq/MOXYSHELL/pull/42): Windows 1,234 tests discovered (6 skipped), all four CI jobs passed; live CMD and Windows PowerShell verified |
+| OS-native detection and fallback | [PR #43](https://github.com/teldigi5-wq/MOXYSHELL/pull/43): Windows 1,236 tests discovered, 1,230 passed, 6 skipped; all four CI jobs passed |
+| Consolidated beta candidate on `main` | PRs #43, #35, #34, #33, #32 and #31 merged after refreshed CI; final commit `9e1dcda` matched the owner-tested source tree and [main CI run 51049404391](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/51049404391) passed all four jobs including distribution build, integrity and clean wheel-install checks |
 
 ## Features
 
@@ -672,8 +674,14 @@ for limits and remaining hardening work.
 
 - [x] Integrated Windows/Ubuntu baseline passed (Python 3.11 and 3.12).
 - [x] Prepare a canonical beta version and prerelease integrity tests.
-- [ ] Pass candidate CI and clean wheel/source distribution installation.
-- [x] Windows upgrade from the actual published v0.1.0 wheel at beta preparation commit 7c6daac preserved the original file, alias and snapshot hash; repeat on the final candidate.
+- [x] Consolidated candidate CI, build integrity and clean wheel installation passed
+  on Windows and Ubuntu (main run 51049404391).
+- [x] Local Windows main source archive and source-derived wheel built offline;
+  integrity passed (wheel 92 files, source archive 183 files); separate clean
+  venv installed the wheel and passed version, package identity and CLI smoke.
+- [ ] Verify direct isolated installation from the source distribution separately.
+- [x] Windows upgrade from the actual published v0.1.0 wheel at beta preparation commit 7c6daac preserved the original file, alias and snapshot hash.
+- [x] Repeat upgrade smoke check against main candidate 9e1dcda with the local v0.1.0 wheel matching its saved SHA-256: original virtual file and alias restored, saved snapshot hash unchanged. This is local artifact consistency evidence, not fresh remote provenance verification.
 - [ ] Complete independent security review and resolve release-blocking findings.
 - [ ] Measure native shell behavior, interactive CPU/RAM and sustained workloads.
 - [ ] Run macOS verification; until then, do not claim current macOS validation.
