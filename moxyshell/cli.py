@@ -40,9 +40,10 @@ def main(argv=None):
     ai.add_argument("prompt")
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
-    search = commands.add_parser("web-search", help="search through an explicit SearXNG endpoint")
+    search = commands.add_parser("web-search", help="search a selected information provider")
     search.add_argument("query")
-    search.add_argument("--endpoint", required=True, help="SearXNG origin (HTTPS or literal loopback HTTP)")
+    search.add_argument("--provider", choices=("searxng", "wikipedia"), default="searxng")
+    search.add_argument("--endpoint", help="SearXNG origin (HTTPS or literal loopback HTTP); required for SearXNG")
     search.add_argument("--limit", type=int, default=5, help="1–10 results")
     search.add_argument("--timeout", type=float, default=30)
     read = commands.add_parser("web-read", help="retrieve bounded text from a user-selected HTTPS page")
@@ -149,8 +150,17 @@ def main(argv=None):
         from moxyshell.services import web_info
         try:
             if args.command == "web-search":
-                print(web_info.render_search(web_info.search(args.query, args.endpoint,
-                                                             limit=args.limit, timeout=args.timeout)))
+                if args.provider == "wikipedia":
+                    if args.endpoint is not None:
+                        raise web_info.WebError("Wikipedia uses its fixed official HTTPS endpoint; omit --endpoint")
+                    from moxyshell.services import web_search
+                    print(web_info.render_search(web_search.wikipedia(args.query, limit=args.limit,
+                                                                      timeout=args.timeout), provider="Wikipedia"))
+                else:
+                    if args.endpoint is None:
+                        raise web_info.WebError("SearXNG search requires --endpoint; alternatively select --provider wikipedia")
+                    print(web_info.render_search(web_info.search(args.query, args.endpoint,
+                                                                 limit=args.limit, timeout=args.timeout)))
             else:
                 print(web_info.render_page(web_info.read_page(args.url, timeout=args.timeout)))
             return 0

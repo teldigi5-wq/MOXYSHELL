@@ -48,10 +48,15 @@ recorded for the candidate commit.
   Owner verified the initial Windows regression suite (1172 discovered,
   6 skipped); live crawl found an overbroad robots group restriction and no
   index was created. Group selection and missing-index diagnostics were
-  corrected; repeat live verification on the fix.
+  corrected. Owner verified 59f37af on Windows: 1176 discovered, 6 skipped;
+  4 real Python.org pages indexed from 5 attempts (1 failed, 0 blocked),
+  and offline search returned cached source links. The unsuccessful page
+  cause is not established by that report.
   No API fee, but network and storage costs remain; this is not global search.
-- M4.3b: optional named search providers with explicit credentials, quotas
-  and provider selection; caching, health checks and richer extraction.
+- M4.3b: first keyless Wikipedia provider and improved offline keyword
+  relevance; require live API verification and CI. Additional named search
+  providers, explicit credentials/quotas, caching, health checks and richer
+  extraction remain planned.
 - M4.3c: multi-source AI research with source-sharing approval and citation
   validation; no automatic execution of retrieved instructions.
 - M4.4–M4.7: scoped AI tools, approval-controlled

@@ -127,6 +127,22 @@ class CrawlTests(unittest.TestCase):
             path.write_text(json.dumps({"schema_version": 1, "retrieved_utc": "2026-01-01T00:00:00+00:00", "pages": [{"url": ROOT, "text": "python\x1b", "truncated": False}]}), encoding="utf8")
             self.assertNotIn("\x1b", c.search(path, "python"))
 
+    def test_local_ranking_prefers_coverage_and_context(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "demo.json"
+            pages = [
+                {"url": ROOT+"/a", "text": "Python " * 90, "truncated": False},
+                {"url": ROOT+"/b", "text": "Python\n" + "navigation " * 100
+                 + "Python documentation explains virtual environments.", "truncated": False},
+                {"url": ROOT+"/c", "text": "Pythons are snakes", "truncated": False},
+            ]
+            path.write_text(json.dumps({"schema_version": 1, "retrieved_utc": "2026-01-01T00:00:00+00:00", "pages": pages}), encoding="utf8")
+            result = c.search(path, "python documentation")
+            self.assertLess(result.index(ROOT+"/b"), result.index(ROOT+"/a"))
+            self.assertIn("Python documentation explains virtual environments.", result)
+            self.assertIn("2/2 query terms", result)
+            self.assertNotIn(ROOT+"/c", result)
+
     def test_cli_dispatch(self):
         with patch.object(c, "build", return_value="ok") as build, redirect_stdout(io.StringIO()):
             self.assertEqual(cli.main(["web-crawl", ROOT, "--output", "demo.json"]), 0)

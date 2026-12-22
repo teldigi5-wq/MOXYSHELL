@@ -68,7 +68,7 @@ def _search_target(endpoint):
         raise WebError("Search endpoint must be an HTTPS origin or literal loopback HTTP origin") from None
 
 
-def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=None):
+def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=None, user_agent=None):
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 1 <= timeout <= 120:
         raise WebError("Web timeout must be 1–120 seconds")
     conn = None
@@ -78,7 +78,7 @@ def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=
         conn = cls(host, port, timeout=timeout)
         if connect is not None:
             conn._create_connection = connect
-        headers = {"User-Agent": f"MOXYSHELL/{__version__}", "Accept": accept, "Accept-Encoding": "identity"}
+        headers = {"User-Agent": user_agent or f"MOXYSHELL/{__version__}", "Accept": accept, "Accept-Encoding": "identity"}
         if body is not None:
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         conn.request("POST" if body is not None else "GET", target, body=body, headers=headers)
@@ -261,8 +261,8 @@ def search(query, endpoint, *, limit=5, timeout=30):
     return selected
 
 
-def render_search(results):
-    lines = ["MOXYSHELL WEB SEARCH — unverified search results"]
+def render_search(results, *, provider="SearXNG"):
+    lines = [f"MOXYSHELL WEB SEARCH — {provider} — unverified search results"]
     for index, result in enumerate(results, 1):
         lines.extend((f"[{index}] {result.title}", f"    {ascii(result.url)}", f"    {result.snippet}"))
     if not results:

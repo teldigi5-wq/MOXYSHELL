@@ -16,6 +16,7 @@
 
 - Explicit SearXNG search, bounded HTTPS text retrieval and approval-controlled source-based AI summaries with local source link (M4.3 development).
 - Bounded public HTTPS same-origin crawler and offline keyword search of a new local JSON index (M4.3a development), with applicable robots group selection and explicit missing-index diagnostics.
+- Keyless English Wikipedia article search and coverage-first offline keyword ranking (M4.3b development).
 
 ### Hardened
 

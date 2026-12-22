@@ -232,12 +232,16 @@ for limitations, including container/processor group scope and GPU support.
 ## Web search, source reading and AI summaries (unreleased development)
 
 ```bash
+python -m moxyshell web-search "Python programming language" --provider wikipedia
 python -m moxyshell web-search "Python virtual environments" --endpoint http://127.0.0.1:8888
 python -m moxyshell web-read "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE"
 python -m moxyshell web-summary "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE" --profile coder --question "Summarize this license."
 ```
 
-Search requires a separately running SearXNG-compatible instance with
+The optional Wikipedia provider queries the official English Wikipedia API
+(no API key or local service); it searches encyclopedia articles, not the
+general web. Queries go to Wikimedia and results are unverified. General
+web search requires a separately running SearXNG-compatible instance with
 JSON search enabled, at an explicitly chosen HTTPS or literal loopback HTTP
 origin. The search query is sent to that instance, which may forward it to
 external engines. No search provider is installed or configured automatically.
@@ -561,8 +565,8 @@ for limits and remaining hardening work.
 | M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Windows live HTTPS and four-job CI passed on PR #32 |
 | M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Windows/RTX 4050 live probes and four-job CI passed on PR #33 |
 | M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Public HTTPS and local AI summary verified; SearXNG port unreachable in owner test; live search pending |
-| M4.3a | Native bounded crawl and offline keyword index | Implemented; Windows/live site/CI verification pending |
-| M4.3b | Optional search providers, richer extraction, caching and health checks | Planned |
+| M4.3a | Native bounded crawl and offline keyword index | Windows live crawl and offline search verified on 59f37af; hosted CI verification pending |
+| M4.3b | Keyless Wikipedia search and improved offline relevance; additional providers, extraction and health checks | First adapter implemented; live verification pending |
 | M4.3c | Multi-source AI research with reviewed source sharing | Planned |
 | M4.4 | Approved AI system information tools | Planned |
 | M4.5 | Scoped coding assistance and reviewable file changes | Planned |

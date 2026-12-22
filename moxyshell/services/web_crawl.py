@@ -240,20 +240,33 @@ def search(index, query, *, limit=5):
             _url(page["url"])
     except (OSError, UnicodeError, ValueError, KeyError, TypeError, RecursionError):
         raise web.WebError("Invalid local web index") from None
-    terms = query.casefold().split()
+    terms = set(re.findall(r"\w+", query.casefold()))
+    if not terms:
+        raise web.WebError("Local search requires at least one word or number")
     results = []
     for page in pages:
-        text = page["text"]
-        folded = text.casefold()
-        score = sum(folded.count(term) for term in set(terms))
-        if score:
-            # Prefer the first matching line; do not map casefold-expanded offsets.
-            line = next((line for line in text.splitlines()
-                         if any(term in line.casefold() for term in terms)), text)
-            results.append((score, page["url"], web._clean(line)[:500], page["truncated"]))
-    results.sort(key=lambda row: (-row[0], row[1]))
+        text = web._clean(page["text"])
+        words = list(re.finditer(r"\w+", text))
+        matched = [match for match in words if match.group().casefold() in terms]
+        coverage = {match.group().casefold() for match in matched}
+        if not coverage:
+            continue
+        # Coverage outranks repetition; only full-word matches count.
+        # Evaluate bounded windows around each matching word, preferring
+        # greater term coverage and substantive context over navigation labels.
+        best = None
+        for match in matched:
+            left = max(0, match.start() - 180)
+            right = min(len(text), left + 480)
+            window = text[left:right]
+            window_terms = set(re.findall(r"\w+", window.casefold()))
+            quality = (len(terms & window_terms), min(len(window_terms), 40))
+            if best is None or quality > best[0]:
+                best = quality, ("…" if left else "") + window + ("…" if right < len(text) else "")
+        results.append((len(coverage), min(len(matched), 20), page["url"], best[1], page["truncated"]))
+    results.sort(key=lambda row: (-row[0], -row[1], row[2]))
     return ("MOXYSHELL LOCAL WEB SEARCH — unverified cached excerpts\n"
             f"Indexed at: {parsed.isoformat()}\n" + (
-        "\n".join(f"{ascii(url)}{' (truncated source)' if truncated else ''}\n  "
+        "\n".join(f"{ascii(url)} — {coverage}/{len(terms)} query terms{' (truncated source)' if truncated else ''}\n  "
                   f"{safe_terminal_text(snippet, single_line=True)}"
-                  for _, url, snippet, truncated in results[:limit]) or "No matching pages."))
+                  for coverage, _, url, snippet, truncated in results[:limit]) or "No matching pages."))
