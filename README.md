@@ -39,6 +39,17 @@ prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
 production-ready release. See the [development stages](#development-roadmap)
 and [release gates](docs/PRODUCTION_READINESS.md).
 
+## Validated development milestones
+
+These are development checkpoints, not a new published release or a
+production-readiness claim. See the [full release gates](docs/PRODUCTION_READINESS.md).
+
+| Milestone | Verified evidence |
+| --- | --- |
+| Web extraction and recovery | [PR #37](https://github.com/teldigi5-wq/MOXYSHELL/pull/37): Windows 1,186 tests discovered (6 skipped), four hosted CI jobs passed; navigation noise reduced and crawl failure reasons reported |
+| Secure same-origin redirects | [PR #38](https://github.com/teldigi5-wq/MOXYSHELL/pull/38): Windows 1,196 tests discovered (6 skipped), four hosted CI jobs passed, five Python.org pages indexed with zero failures |
+| Simplified search experience | [PR #39](https://github.com/teldigi5-wq/MOXYSHELL/pull/39): Windows 1,207 tests discovered (6 skipped), four hosted CI jobs passed, default Wikipedia, managed crawl and offline search verified |
+
 ## Features
 
 ### Virtual Filesystem
@@ -281,6 +292,17 @@ same-origin HTTPS redirects under a shared time budget; robots.txt redirects,
 scripts, cookies, query URLs, cross-origin crawling and automatic AI sharing
 remain unsupported. Indexes contain untrusted source excerpts and URLs; use a trusted local output directory.
 See [native web engine](docs/WEB_ENGINE.md) for actual limits and future plans.
+
+### Startup performance (development)
+
+Non-interactive commands defer loading the virtual shell and unrelated command
+services until selected. A paired local benchmark against revision `88e84d1`
+on the same five-page index measured a median fresh-process CLI lookup of
+357.7 ms before and 297.7 ms after (nine samples per revision, one warm-up
+excluded, alternating order, Windows Python 3.12, UTF-8). This is a 16.8%
+reduction for this workload; machine load, Python startup, index size and
+providers affect latency. This is not a network-search speed guarantee.
+Cross-platform CI and owner validation of this change remain pending.
 
 ## Native mode and AI (unreleased development)
 

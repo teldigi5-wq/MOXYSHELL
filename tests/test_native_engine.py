@@ -60,7 +60,7 @@ class NativeEngineTests(unittest.TestCase):
         popen.assert_called_once_with(shell.argv, shell=False)
 
     def test_default_mode_still_virtual(self):
-        with patch.object(cli, "MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
+        with patch("moxyshell.core.shell.MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
             self.assertEqual(cli.main([]), 0)
             virtual.return_value.run.assert_called_once()
             launch.assert_not_called()
@@ -80,8 +80,8 @@ class NativeEngineTests(unittest.TestCase):
                     patch.object(native, "interactive_terminal", return_value=True),
                     patch.object(native, "resolve_native_shell", return_value=shell),
                     patch.object(native, "launch_native", return_value=0),
-                    patch.object(cli, "MoxyShell") as virtual,
-                    patch.object(cli.TerminalRenderer, "terminal_width", return_value=columns),
+                    patch("moxyshell.core.shell.MoxyShell") as virtual,
+                    patch("moxyshell.ui.terminal.TerminalRenderer.terminal_width", return_value=columns),
                     redirect_stdout(output),
                 ):
                     self.assertEqual(cli.main(["--native"]), 0)
