@@ -601,3 +601,8 @@ Use `web-crawl` to create a new bounded local index, and `search-local`
 to query its cached excerpts without a network or AI provider. The crawler
 does not automatically send its results to any AI. See
 [web engine](WEB_ENGINE.md) for scope and setup.
+
+
+For encyclopedia search without a separate search server, explicitly select
+`web-search --provider wikipedia`. The supplied query is sent to the official
+English Wikipedia API, not to an AI provider. It is not general web search.

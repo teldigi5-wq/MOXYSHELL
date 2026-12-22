@@ -45,8 +45,8 @@ required for each run. No overwrite or index merge is performed.
   are not implemented; check permission independently.
 - New portable JSON index (max 2 MiB) with source URLs, UTC retrieval timestamp
   and excerpts/truncation indicators. No implicit global cache. Local query
-  ranks pages by case-insensitive keyword occurrence counts and displays
-  up to 10 bounded previews. It is not semantic or full-web search.
+  ranks pages by full-word query-term coverage followed by capped occurrence
+  counts, displays coverage and up to 10 bounded contextual previews. It is not semantic or full-web search.
 - Explicit local file selection, ordinary file checks and exclusive create.
   Interrupted writes may leave an incomplete new index. File checks do not
   eliminate concurrent filesystem races. Index content is untrusted and
@@ -56,9 +56,10 @@ required for each run. No overwrite or index merge is performed.
 
 ## Next increments
 
-M4.3b: optional named search provider adapters, health checks and richer
-HTML extraction; consider SQLite FTS for larger persistent indexes and
-provider quotas. M4.3c: explicit multi-source AI research with previews,
+M4.3b first increment: keyless English Wikipedia search via its official
+API, plus improved offline relevance. Remaining work: optional general
+search provider adapters, health checks and richer HTML extraction; consider
+SQLite FTS for larger persistent indexes and provider quotas. M4.3c: explicit multi-source AI research with previews,
 approval, source labels and citation validation. External services are
 optional and their free-tier limits and availability may change.
 
@@ -68,3 +69,21 @@ Deterministic regression tests, fresh package verification, Windows and
 Ubuntu CI, live owner-permitted HTTPS crawl and offline search. macOS
 validation remains manual opt-in under the existing runner policy.
 No production uptime, comprehensive search or security guarantee is made.
+
+
+## Wikipedia knowledge search (M4.3b)
+
+```powershell
+python -m moxyshell web-search "Python programming language" --provider wikipedia --limit 5
+```
+
+Uses the official English Wikipedia Action API at `en.wikipedia.org/w/api.php`
+with project-identifying User-Agent and a single explicit search request;
+no token or third-party search service is needed. The query is sent to
+Wikimedia; do not submit sensitive data. Results are encyclopedia article
+titles, source links and bounded extracted snippets. They are not independent
+fact checks, live news coverage or global web search. Results are not
+automatically opened or sent to AI; no automatic provider fallback.
+Wikimedia usage and attribution terms apply to article content; see
+[API documentation](https://www.mediawiki.org/wiki/API:Search) and
+[API usage guidelines](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines).
