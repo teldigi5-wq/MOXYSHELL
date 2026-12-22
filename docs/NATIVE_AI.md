@@ -64,6 +64,49 @@ filesystem semantics. A cancellation immediately after publication may
 leave a complete file. Inspect the destination before retrying. Do not
 automatically trust or run downloaded content.
 
+## Live system monitor
+
+The explicit `monitor` CLI subcommand is separate from the process-only
+`doctor` diagnostic and offline launch benchmark. It samples CPU counters
+twice using a 0.1–5 second interval (default 0.5), then reads memory and
+selected filesystem capacity. On Windows it uses GetSystemTimes and
+GlobalMemoryStatusEx; Linux reads procfs. CPU usage measures the sampled
+counter interval, not an instantaneous value. Windows kernel time includes
+idle; Linux guest counters are already included and are not counted twice.
+Linux I/O wait is treated as idle; MemAvailable is the kernel's availability
+estimate. Windows CPU results can be limited to the caller's processor
+group on large systems. Container/VM/namespace/cgroup metrics may reflect
+different scopes; they are not hard workload limits.
+
+`--processes N` optionally examines up to 4096 visible processes and lists
+at most 50, sorted by readable resident memory (Linux VmRSS, Windows working
+set). Exited/protected processes can be missing or have unavailable memory.
+Enumeration can be partial; the counts and completeness flag report the
+scan, not guaranteed global process totals. Resident values include shared
+pages and should not be summed as physical RAM usage. No command lines,
+environment, user names or process termination. Names are escaped before
+display. Keep diagnostic output private if process names are sensitive.
+
+`--path PATH` selects an existing filesystem for capacity. Prefer local
+paths: mounted remote volumes may cause OS-managed network traffic or
+blocking. On macOS and other currently unsupported backends, CPU, RAM
+and process values are unavailable; portable disk usage remains available.
+
+`--nvidia-smi ABSOLUTE_PATH` is an explicit optional invocation of the
+user-trusted NVIDIA utility with fixed query arguments, no shell, a
+five-second subprocess timeout, and CSV validation (up to 32 GPUs and
+16 KiB of captured output accepted). Captured subprocess output is checked
+after the child completes; this is not a sandbox for an untrusted executable.
+Report GPU utilization, total/used VRAM when advertised, and unavailable
+values otherwise. No AMD/Intel GPU probes, per-process GPU use, live GPU
+control, automatic tool download or automatic executable search.
+There is no GPU requirement for MOXYSHELL itself.
+
+`--json` returns schema version 1 with null for unavailable metrics and
+explicit process/GPU request flags. These are local snapshots only, not
+continuous monitoring, AI-generated estimates, or an application-specific
+RAM/CPU measurement. No AI model or endpoint is contacted.
+
 ## Local AI
 
 Start Ollama separately, then discover the model IDs advertised by the server:

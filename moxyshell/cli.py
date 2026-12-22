@@ -80,6 +80,12 @@ def main(argv=None):
     bench = commands.add_parser("benchmark", help="measure fresh-process offline diagnostic performance")
     bench.add_argument("--samples", type=int, default=5, help="fresh processes to measure (3–20)")
     bench.add_argument("--json", action="store_true", help="emit versioned JSON benchmark results")
+    monitor = commands.add_parser("monitor", help="read-only real system snapshot")
+    monitor.add_argument("--interval", type=float, default=0.5, help="CPU sample seconds (0.1–5)")
+    monitor.add_argument("--path", default=".", help="filesystem to inspect (existing local path recommended)")
+    monitor.add_argument("--processes", type=int, default=0, help="list up to 50 processes by resident memory")
+    monitor.add_argument("--nvidia-smi", help="explicit absolute path to a trusted NVIDIA utility")
+    monitor.add_argument("--json", action="store_true", help="emit versioned JSON")
     download = commands.add_parser("download", help="download a real file from an explicit HTTPS URL")
     download.add_argument("url")
     download.add_argument("--output", required=True, help="new file in an existing local directory")
@@ -102,6 +108,19 @@ def main(argv=None):
         except ai_gateway.AIError as error:
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
+
+    if args.command == "monitor":
+        from moxyshell.services import monitor
+        try:
+            data = monitor.snapshot(interval=args.interval, path=args.path,
+                                    processes=args.processes, nvidia_smi=args.nvidia_smi)
+            print(json.dumps(data, indent=2) if args.json else monitor.render(data))
+            return 0
+        except monitor.MonitorError as error:
+            print(f"Monitor error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
 
     if args.command == "download":
         from moxyshell.services import real_download

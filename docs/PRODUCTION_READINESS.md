@@ -25,10 +25,16 @@ recorded for the candidate commit.
 
 - M4.1: explicit real HTTPS download; verify transport framing, size bounds,
   expected hash mismatch, cancellation and destination collision handling,
-  plus actual HTTPS transfer and Windows/Ubuntu CI. No AI execution.
-- M4.2–M4.7: system probes, explicit web retrieval, scoped AI tools,
-  approval-controlled automation, and release-quality security/reliability
-  evidence. Each requires its own review and acceptance.
+  plus actual HTTPS transfer and Windows/Ubuntu CI. Owner verified a
+  checksum-matched 1082-byte GitHub transfer on Windows at 37bda24;
+  all four CI jobs passed in run 50971280966. No AI execution.
+- M4.2: read-only host metrics (Windows/Linux CPU, RAM and optional
+  processes, selected filesystem, explicit NVIDIA utility). Require
+  actual host probes on both platforms and live NVIDIA verification on
+  supported hardware; report unsupported data as unavailable.
+- M4.3–M4.7: explicit web retrieval, scoped AI tools, approval-controlled
+  automation, and release-quality security/reliability evidence. Each
+  requires its own review and acceptance.
 
 The Windows upgrade from the published v0.1.0 wheel to 7c6daac was confirmed
 by the owner: the original file, alias and snapshot SHA-256 survived.

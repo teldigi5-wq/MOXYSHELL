@@ -205,6 +205,30 @@ Socket timeouts and a between-read transfer deadline provide bounded
 operation checks, not a hard wall-clock limit. See
 [real download details](docs/NATIVE_AI.md#real-https-downloads) for limits.
 
+## Live system monitor (unreleased development)
+
+```bash
+python -m moxyshell monitor
+python -m moxyshell monitor --interval 1 --processes 10
+python -m moxyshell monitor --json
+```
+
+Reads actual system CPU utilization, physical memory availability and
+capacity of the selected filesystem. Windows and Linux support CPU/RAM
+and optional process snapshots; other platforms currently report those
+metrics as unavailable. Use `--path` to select a filesystem and
+`--processes` to list up to 50 visible processes ranked by measured
+resident memory. NVIDIA utilization and VRAM are optional through an
+explicit absolute path to a trusted `nvidia-smi` binary:
+
+```powershell
+python -m moxyshell monitor --nvidia-smi (Get-Command nvidia-smi.exe).Source
+```
+
+There is no automatic executable discovery, AI call, upload or process
+termination. See [measurement details](docs/NATIVE_AI.md#live-system-monitor)
+for limitations, including container/processor group scope and GPU support.
+
 ## Native mode and AI (unreleased development)
 
 Discover available models with `moxyshell ai-models`, then use
@@ -492,8 +516,8 @@ for limits and remaining hardening work.
 
 | Increment | Scope | Status |
 | --- | --- | --- |
-| M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Implemented on feature branch; validation pending |
-| M4.2 | Read-only CPU, RAM, GPU, disk and process diagnostics | Planned |
+| M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Windows live HTTPS and four-job CI passed on PR #32 |
+| M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Implemented on feature branch; candidate CI/live GPU validation pending |
 | M4.3 | Explicit web retrieval and source-aware AI summaries | Planned |
 | M4.4 | Approved AI system information tools | Planned |
 | M4.5 | Scoped coding assistance and reviewable file changes | Planned |

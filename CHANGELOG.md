@@ -12,6 +12,8 @@
 
 - Direct user-invoked HTTPS downloader with bounded size, numeric progress, optional expected SHA-256 and no-overwrite publication (M4.1 development).
 
+- Read-only system monitor with measured CPU/RAM, filesystem capacity, optional process snapshot and explicitly invoked NVIDIA GPU/VRAM diagnostics (M4.2 development).
+
 ### Hardened
 
 - Virtual input, history, file storage, resource and numeric evaluation limits.

@@ -183,7 +183,7 @@ class DownloadTests(unittest.TestCase):
         with patch.object(d.http.client, "HTTPSConnection") as factory:
             factory.return_value.getresponse.return_value = Response()
             out = io.StringIO()
-            with redirect_stdout(out):
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
                 self.assertEqual(cli.main(["download", URL, "--output", str(self.output),
                                           "--sha256", DIGEST]), 0)
             self.assertIn("Expected checksum matched", out.getvalue())
