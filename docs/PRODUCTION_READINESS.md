@@ -33,8 +33,11 @@ review before implementation.
 
 The v0.1.0 release is immutable for this development path: do not replace its
 tag or packages. Develop the next release on reviewed branches, run the
-existing Windows/Ubuntu/macOS matrix and perform clean wheel installation
-before tagging a new version. The current changes do not update the package
+default Windows/Ubuntu matrix and perform clean wheel installation.
+macOS CI is temporarily opt-in because hosted runner jobs could not acquire
+runners. Treat macOS validation as deferred for current changes; before
+claiming macOS compatibility for a new release, run the full six-job matrix
+on the candidate with manual workflow dispatch and include_macos enabled. The current changes do not update the package
 version or publish a new release.
 
 For privacy, set `MOXYSHELL_HIDE_HOST_INFO=1` before launch to suppress
@@ -186,3 +189,16 @@ replace the existing public v0.1.0 artifacts. Only change the declaration
 for an explicitly approved new release, rebuild into an empty distribution
 directory, verify, test clean installation and then tag the exact verified
 commit. Review release notes, public release links and README badges separately.
+
+
+## Temporary CI runner policy
+
+Automatic CI covers Python 3.11 and 3.12 on Windows and Ubuntu, on pull
+requests and pushes to main. Manual workflow dispatch with include_macos
+enabled adds the identical two macOS jobs; the option is false by default.
+This avoids duplicate automatic feature-branch push runs and temporarily
+defers macOS runner allocation. No macOS tests are removed or marked as
+passed. Earlier cancelled runs and jobs remain historical evidence.
+Restore automatic macOS coverage once runner availability improves, and
+require current successful macOS results before advertising tested macOS
+support for a later release.

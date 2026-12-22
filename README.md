@@ -108,8 +108,9 @@ protection and rollback after failed operations.
 - Python 3.11 or newer (target compatibility)
 - A terminal with UTF-8 support
 
-Python 3.11 and 3.12 have been verified on Windows,
-Ubuntu and macOS through GitHub Actions.
+Python 3.11 and 3.12 are tested on Windows and Ubuntu by default.
+Earlier releases passed macOS CI; current macOS validation is temporarily
+opt-in due to hosted runner allocation problems.
 
 No third-party runtime dependencies are required.
 
@@ -376,15 +377,21 @@ Latest local Windows validation:
 
 ## Continuous Integration
 
-GitHub Actions is configured to test the following matrix:
+GitHub Actions uses the following CI policy:
 
 | Platform | Python 3.11 | Python 3.12 |
 | --- | --- | --- |
-| Windows | Passed | Passed |
-| Ubuntu | Passed | Passed |
-| macOS | Passed | Passed |
+| Windows | Automatic | Automatic |
+| Ubuntu | Automatic | Automatic |
+| macOS | Manual opt-in | Manual opt-in |
 
-All six jobs passed in [CI run #2](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50757217470).
+Automatic CI runs on pull requests and pushes to main, rather than on
+every feature-branch push as well as its pull request. To run all six jobs,
+use the workflow's manual Run workflow option with include_macos enabled
+after this configuration reaches the default branch. Current macOS
+validation is deferred, not counted as passing.
+
+Historically, all six jobs passed in [CI run #2](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50757217470).
 
 Each job validates Python syntax, runs the source test suite,
 builds Python distributions, installs the wheel in an isolated
@@ -442,7 +449,8 @@ for limits and remaining hardening work.
 - [x] Scientific calculator
 - [x] Cross-platform keyboard implementation
 - [x] GitHub Actions configuration
-- [x] Cross-platform CI verification
+- [x] Historical cross-platform CI verification (v0.1.0)
+- [ ] Revalidate macOS on the next release candidate
 - [x] Installable Python package
 - [x] Independent Windows wheel installation
 - [x] Automated package installation CI
