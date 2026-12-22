@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite
 
+from moxyshell import __version__
+
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -149,7 +151,7 @@ class MoxyContext:
 
     theme: str = "ember"
 
-    shell_version: str = "0.1.0"
+    shell_version: str = __version__
 
     available_commands: tuple[str, ...] = ()
 

@@ -164,3 +164,25 @@ the competing writer's destination intact. These are best-effort checks,
 not a lock or atomic compare-and-swap. Ancestor links, concurrent changes
 after the final check, filesystems with weak metadata semantics, and
 power-loss durability remain outside these guarantees.
+
+
+## Version consistency and release gate
+
+The package version is declared once in `moxyshell/__init__.py` as
+`__version__`. Setuptools reads that attribute for package metadata.
+The CLI `--version`, fresh virtual session, initial virtual version file,
+offline AI context and HTTP User-Agent use the declaration. The verifier
+reads the literal from the selected source without importing that source,
+checks the dynamic setuptools configuration and compares both archives and
+metadata against it. Currently the verifier requires canonical
+MAJOR.MINOR.PATCH versions, not prerelease or local version suffixes. The
+installed-wheel check compares its metadata and CLI to the checkout.
+Restored virtual files are user data and are not automatically rewritten
+during upgrades. Existing version-1 snapshot schema and internal service
+versions are separate from the package version.
+
+The development branch still declares 0.1.0. This is not permission to
+replace the existing public v0.1.0 artifacts. Only change the declaration
+for an explicitly approved new release, rebuild into an empty distribution
+directory, verify, test clean installation and then tag the exact verified
+commit. Review release notes, public release links and README badges separately.

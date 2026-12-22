@@ -144,6 +144,7 @@ python -m pip install .
 
 ```bash
 python -m pip install dist/moxyshell-0.1.0-py3-none-any.whl
+python -m moxyshell --version
 ```
 
 ### Launch MOXYSHELL

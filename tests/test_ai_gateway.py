@@ -1,3 +1,4 @@
+from moxyshell import __version__
 import io
 import json
 import os
@@ -64,7 +65,7 @@ class GatewayTests(unittest.TestCase):
         self.assertFalse(body["stream"])
         self.assertEqual(body["max_tokens"], 2048)
         self.assertNotIn("Authorization", headers)
-        self.assertEqual({k.lower(): v for k, v in headers.items()}["user-agent"], "MOXYSHELL/0.1.0")
+        self.assertEqual({k.lower(): v for k, v in headers.items()}["user-agent"], f"MOXYSHELL/{__version__}")
 
     def test_conversation_request_contains_ordered_roles(self):
         messages = [

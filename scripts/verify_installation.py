@@ -12,6 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def verify_installation():
 
+    # This process reads the intended checkout; the installed child uses -I
+    # and a separate working directory to avoid importing the source tree.
+    sys.path.insert(0, str(ROOT))
+    from moxyshell import __version__ as expected_version
+    sys.path.pop(0)
+
     wheels = sorted((ROOT / "dist").glob("*.whl"))
 
     if len(wheels) != 1:
@@ -80,6 +86,13 @@ def verify_installation():
 
         assert launcher.is_file()
 
+        version_result = subprocess.run(
+            [str(launcher), "--version"],
+            capture_output=True, text=True, cwd=workspace, env=env,
+            check=True, timeout=30
+        )
+        assert version_result.stdout.strip() == f"MOXYSHELL {expected_version}"
+
         check = """
 import sys
 
@@ -95,7 +108,7 @@ assert Path(moxyshell.__file__).resolve().is_relative_to(
     Path(sys.prefix).resolve()
 )
 
-assert version("moxyshell") == "0.1.0"
+assert version("moxyshell") == moxyshell.__version__ == sys.argv[1]
 
 assert len(MoxyShell().registry.list_commands()) == 58
 
@@ -111,7 +124,7 @@ print("[PASS] Clean user state")
 """
 
         subprocess.run(
-            [str(python), "-I", "-c", check],
+            [str(python), "-I", "-c", check, expected_version],
             cwd=workspace,
             env=env,
             check=True
@@ -145,7 +158,7 @@ print("[PASS] Clean user state")
         assert result.returncode == 0
 
         expected = (
-            "MOXYSHELL v0.1.0",
+            f"MOXYSHELL v{expected_version}",
             "Hello, Mozilla!",
             str(math.factorial(100)),
             "[COMPLETE] Workspace saved",

@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 
+from moxyshell import __version__
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
 from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise, benchmark
@@ -13,6 +14,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="moxyshell", description="MOXYSHELL virtual and native terminal"
     )
+    parser.add_argument("--version", action="version", version=f"MOXYSHELL {__version__}")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--virtual", action="store_true", help="start the virtual shell (default)")
     modes.add_argument("--native", action="store_true", help="explicitly start a real OS shell")

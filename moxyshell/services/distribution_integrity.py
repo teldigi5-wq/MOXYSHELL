@@ -1,4 +1,5 @@
 """Offline distribution consistency checks; no extraction or execution."""
+import ast
 import base64
 import configparser
 import csv
@@ -131,12 +132,40 @@ def verify(directory, source):
         raise IntegrityError("Could not read or validate distribution files") from None
 
 
+def source_version(expected):
+    """Read the version from selected source bytes, without importing them."""
+    config = tomllib.loads(expected["pyproject.toml"].decode("utf-8-sig"))
+    project = config["project"]
+    require(project["name"] == "moxyshell", "Unexpected project name")
+    require("version" not in project and project.get("dynamic") == ["version"]
+            and config["tool"]["setuptools"]["dynamic"]["version"] == {
+                "attr": "moxyshell.__version__"},
+            "Unexpected project version configuration")
+    try:
+        tree = ast.parse(expected["moxyshell/__init__.py"].decode("utf-8-sig"))
+    except SyntaxError:
+        raise IntegrityError("Invalid package version declaration") from None
+    assignments = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id == "__version__"
+        and isinstance(node.ctx, (ast.Store, ast.Del))
+    ]
+    declarations = [
+        node.value.value for node in tree.body
+        if isinstance(node, ast.Assign) and len(node.targets) == 1
+        and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "__version__"
+        and isinstance(node.value, ast.Constant) and type(node.value.value) is str
+    ]
+    require(len(assignments) == 1 and len(declarations) == 1
+            and re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)",
+                             declarations[0]),
+            "Expected a single literal MAJOR.MINOR.PATCH package version")
+    return declarations[0]
+
+
 def _verify(directory, root):
     expected = _source_files(root)
-    config = tomllib.loads(expected["pyproject.toml"].decode("utf-8-sig"))
-    version = config["project"]["version"]
-    require(config["project"]["name"] == "moxyshell" and isinstance(version, str)
-            and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "Unexpected project name or version")
+    version = source_version(expected)
     prefix = f"moxyshell-{version}"
     wheel = directory / (prefix + "-py3-none-any.whl")
     sdist = directory / (prefix + ".tar.gz")

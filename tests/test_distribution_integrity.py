@@ -31,7 +31,10 @@ class IntegrityTests(unittest.TestCase):
             full = self.root / path
             full.parent.mkdir(parents=True, exist_ok=True)
             full.write_bytes(path.encode())
-        (self.root / "pyproject.toml").write_text('[project]\nname="moxyshell"\nversion="0.1.0"\n')
+        (self.root / "pyproject.toml").write_text(
+            '[project]\nname="moxyshell"\ndynamic=["version"]\n'
+            '[tool.setuptools.dynamic]\nversion={attr="moxyshell.__version__"}\n')
+        (self.root / "moxyshell/__init__.py").write_text('__version__ = "0.1.0"\n')
         self.expected = d._source_files(self.root)
         self.meta = b"Metadata-Version: 2.4\nName: moxyshell\nVersion: 0.1.0\nLicense-Expression: MIT\n\n"
         self.entrypoint = b"[console_scripts]\nmoxyshell = moxyshell.cli:main\n"

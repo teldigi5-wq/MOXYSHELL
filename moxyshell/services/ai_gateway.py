@@ -13,12 +13,14 @@ from urllib.request import (
     HTTPRedirectHandler, ProxyHandler, Request, build_opener,
 )
 
+from moxyshell import __version__
+
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
 ANTHROPIC_API_VERSION = "2026-10-21"
 _GEMINI_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", re.ASCII)
-USER_AGENT = "MOXYSHELL/0.1.0"  # Keep in sync with the release version.
+USER_AGENT = f"MOXYSHELL/{__version__}"
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_SSE_LINE_BYTES = 65_536
 MAX_SSE_EVENT_BYTES = 131_072

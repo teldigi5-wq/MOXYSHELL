@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from moxyshell import __version__
 from moxyshell.core.limits import MAX_VFS_BYTES, MAX_VFS_DEPTH, MAX_VFS_NODES
 from moxyshell.vfs.models import VirtualFile, VirtualDirectory
 
@@ -37,7 +38,7 @@ class VirtualFileSystem:
         system.add(
             VirtualFile(
                 "version.txt",
-                "MOXYSHELL v0.1.0"
+                f"MOXYSHELL v{__version__}"
             )
         )
 
