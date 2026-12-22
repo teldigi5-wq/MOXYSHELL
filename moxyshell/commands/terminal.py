@@ -53,14 +53,8 @@ class TerminalCommands:
                     "*" if current == theme.name else " "
                 )
 
-                title = self.renderer.colorize(
-                    theme.title,
-                    theme.accent,
-                    bold=True
-                )
-
                 lines.append(
-                    f"{marker} {theme.name:<12} {title}"
+                    f"{marker} {theme.name:<12} {theme.title}"
                 )
 
             lines.extend((
@@ -77,8 +71,4 @@ class TerminalCommands:
 
         self.shell.session.set_theme(selected.name)
 
-        return self.renderer.colorize(
-            f"Theme selected: {selected.title}",
-            selected.accent,
-            bold=True
-        )
+        return f"Theme selected: {selected.title}"

@@ -1,9 +1,11 @@
 import argparse
+import json
 import sys
 
+from moxyshell import __version__
 from moxyshell.core.shell import MoxyShell
 from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope
+from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise, benchmark
 from moxyshell.ui.banner import StartupBanner
 from moxyshell.ui.terminal import TerminalRenderer
 
@@ -12,6 +14,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="moxyshell", description="MOXYSHELL virtual and native terminal"
     )
+    parser.add_argument("--version", action="version", version=f"MOXYSHELL {__version__}")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--virtual", action="store_true", help="start the virtual shell (default)")
     modes.add_argument("--native", action="store_true", help="explicitly start a real OS shell")
@@ -20,7 +23,9 @@ def main(argv=None):
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
     suggest = commands.add_parser("ai-suggest", help="preview an OS-aware AI command; never executes it")
     action = commands.add_parser("ai-action", help="approve a supported read-only host action")
-    for command in (ai, chat, suggest, action):
+    create = commands.add_parser("ai-create", help="preview and approve creation of a new plain-text file")
+    revise = commands.add_parser("ai-revise", help="review a diff and create a separate revised text copy")
+    for command in (ai, chat, suggest, action, create, revise):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -32,6 +37,17 @@ def main(argv=None):
         if command in (ai, chat):
             command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    create.add_argument("--workspace", required=True)
+    create.add_argument("--directory", default=".")
+    create.add_argument("--filename", required=True)
+    create.add_argument("--audit", action="store_true")
+    create.add_argument("prompt")
+    revise.add_argument("--workspace", required=True)
+    revise.add_argument("--directory", default=".")
+    revise.add_argument("--source", required=True)
+    revise.add_argument("--filename", required=True, help="new revised .txt filename, never overwrites")
+    revise.add_argument("--audit", action="store_true")
+    revise.add_argument("prompt")
     action.add_argument("--audit", action="store_true", help="record approved action metadata locally")
     action.add_argument("--workspace", help="explicit local workspace root for read-only filesystem actions")
     action.add_argument("--directory", help="relative directory within --workspace (default: .)")
@@ -59,7 +75,14 @@ def main(argv=None):
     profile_commands.add_parser("remove").add_argument("name")
     audit = commands.add_parser("ai-audit", help="view local AI action audit metadata without network access")
     audit.add_argument("--limit", type=int, default=20, help="number of recent records (1–100)")
-    commands.add_parser("doctor", help="show offline host and process diagnostics")
+    diagnostics = commands.add_parser("doctor", help="show offline host and process diagnostics")
+    diagnostics.add_argument("--json", action="store_true", help="emit versioned JSON diagnostics")
+    bench = commands.add_parser("benchmark", help="measure fresh-process offline diagnostic performance")
+    bench.add_argument("--samples", type=int, default=5, help="fresh processes to measure (3–20)")
+    bench.add_argument("--json", action="store_true", help="emit versioned JSON benchmark results")
+    integrity = commands.add_parser("verify-dist", help="check built distributions against a selected source tree offline")
+    integrity.add_argument("--directory", default="dist", help="directory containing exactly one wheel and source archive")
+    integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
     args = parser.parse_args(argv)
 
     if args.command and (args.virtual or args.native):
@@ -73,8 +96,28 @@ def main(argv=None):
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
 
+    if args.command == "verify-dist":
+        from moxyshell.services import distribution_integrity
+        try:
+            print(distribution_integrity.render(distribution_integrity.verify(args.directory, args.source)))
+            return 0
+        except distribution_integrity.IntegrityError as error:
+            print(f"Distribution error: {error}", file=sys.stderr)
+            return 1
+
+    if args.command == "benchmark":
+        try:
+            data = benchmark.measure(args.samples)
+            print(json.dumps(data, indent=2) if args.json else benchmark.render(data))
+            return 0
+        except benchmark.BenchmarkError as error:
+            print(f"Benchmark error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
+
     if args.command == "doctor":
-        print(doctor.report())
+        print(json.dumps(doctor.metrics(), indent=2) if args.json else doctor.report())
         return 0
 
     if args.command == "ai-profile":
@@ -87,7 +130,7 @@ def main(argv=None):
                 print("\n".join(store.names()))
             elif args.profile_action == "show":
                 profile = store.get(args.name)
-                print(f"Provider: {profile.provider}\nModel: {profile.model}\nEndpoint: {profile.base_url}\n"
+                print(f"Provider: {profile.provider}\nModel: {profile.model}\nEndpoint: {ai_gateway.display_text(profile.base_url)}\n"
                       f"API key environment variable: {profile.api_key_env or '(none)'}")
             else:
                 store.remove(args.name)
@@ -97,24 +140,26 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
             return 2
-        if args.command == "ai-action" and not native.interactive_terminal():
+        if args.command in ("ai-action", "ai-create", "ai-revise") and not native.interactive_terminal():
             print("AI actions require an interactive terminal.", file=sys.stderr)
             return 2
         if args.command == "ai-action" and args.directory is not None and args.workspace is None:
             parser.error("--directory requires --workspace")
         try:
             scope = None
-            if args.command == "ai-action" and args.workspace is not None:
+            if args.command in ("ai-action", "ai-create", "ai-revise") and args.workspace is not None:
                 scope = workspace_scope.WorkspaceScope.prepare(args.workspace, args.directory if args.directory is not None else ".")
+            if args.command == "ai-create":
+                ai_create.pending_path(scope, args.filename)
             profile = ai_profiles.ProfileStore().get(args.profile) if args.profile is not None else None
             provider = profile.provider if profile else (args.provider or ai_providers.COMPATIBLE)
             key_env = profile.api_key_env if profile else args.api_key_env
@@ -126,6 +171,14 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "ai-revise":
+                model = profile.model if profile else args.model
+                return ai_revise.run(scope, args.source, args.filename, provider, model, args.prompt,
+                                     audit=ai_audit.AuditStore() if args.audit else None, max_tokens=args.max_tokens, **options)
+            elif args.command == "ai-create":
+                model = profile.model if profile else args.model
+                payload = ai_create.draft(provider, model, args.prompt, max_tokens=args.max_tokens, **options)
+                return ai_create.run(scope, args.filename, payload, audit=ai_audit.AuditStore() if args.audit else None)
             elif args.command == "ai-action":
                 model = profile.model if profile else args.model
                 selected = ai_actions.choose(provider, model, args.prompt, workspace_only=scope is not None, max_tokens=args.max_tokens, **options)
@@ -152,7 +205,7 @@ def main(argv=None):
                     try:
                         result = ai_providers.stream_response(
                             provider, model, [{"role": "user", "content": args.prompt}],
-                            on_text=lambda text: print(text, end="", flush=True),
+                            on_text=lambda text: print(ai_gateway.display_text(text), end="", flush=True),
                             max_tokens=args.max_tokens, **options,
                         )
                     finally:
@@ -160,7 +213,7 @@ def main(argv=None):
                 else:
                     result = ai_providers.chat_response(provider, model, args.prompt,
                                                       max_tokens=args.max_tokens, **options)
-                    print(result.text)
+                    print(ai_gateway.display_text(result.text))
                 if result.truncated:
                     print("AI warning: response reached the provider's output limit; "
                           "try a higher --max-tokens value or a shorter request.",

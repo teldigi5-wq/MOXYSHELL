@@ -108,8 +108,9 @@ protection and rollback after failed operations.
 - Python 3.11 or newer (target compatibility)
 - A terminal with UTF-8 support
 
-Python 3.11 and 3.12 have been verified on Windows,
-Ubuntu and macOS through GitHub Actions.
+Python 3.11 and 3.12 are tested on Windows and Ubuntu by default.
+Earlier releases passed macOS CI; current macOS validation is temporarily
+opt-in due to hosted runner allocation problems.
 
 No third-party runtime dependencies are required.
 
@@ -144,6 +145,7 @@ python -m pip install .
 
 ```bash
 python -m pip install dist/moxyshell-0.1.0-py3-none-any.whl
+python -m moxyshell --version
 ```
 
 ### Launch MOXYSHELL
@@ -197,6 +199,14 @@ and AI-estimated risk without executing anything.
 For optional local audit metadata, add `--audit` to `ai-action`. Use `moxyshell ai-audit --limit 20` to review recent approved actions offline. Audit records do not contain prompts, paths, API keys or results.
 
 For explicit read-only filesystem scopes, use `ai-action --workspace PATH --directory RELATIVE_PATH`. The workspace and subdirectory are selected by the user, checked locally and never added to the AI prompt. They are shown before approval; traversal, linked directories and reparse points are rejected. This is a path safety policy, not an OS sandbox.
+
+Use `ai-create --workspace PATH --filename NAME.txt --profile PROFILE_NAME "Draft a short note"` to preview an AI draft and explicitly approve creation of a new UTF-8 text file. Existing files are never overwritten. Only a user-selected plain .txt filename and up to 8192 bytes of text are supported; type `CREATE` to confirm.
+
+Use `ai-revise --workspace PATH --source original.txt --filename revised.txt --profile PROFILE_NAME "Improve the wording"` to explicitly share a selected plain-text file, inspect a diff, and approve a separate revised copy. Two confirmations (SEND and CREATE) are required. The original is never overwritten.
+
+For repeatable offline performance measurements, run `moxyshell benchmark --samples 5`. It times fresh diagnostic-process launches and reports wall time, process CPU time, peak RAM and memory-sample availability. Add `--json` for machine-readable output. It does not load models or measure interactive idle usage.
+
+After building distributions, run `python -m moxyshell verify-dist --directory dist --source .` to check wheel RECORD hashes, archive membership, expected source bytes and package metadata. CI runs the verifier before isolated installation. These are local consistency checks, not release signatures or authenticity guarantees.
 
 See [Native mode and AI integration](docs/NATIVE_AI.md) for usage, security
 boundaries and supported endpoints. These features are not present in the
@@ -367,15 +377,21 @@ Latest local Windows validation:
 
 ## Continuous Integration
 
-GitHub Actions is configured to test the following matrix:
+GitHub Actions uses the following CI policy:
 
 | Platform | Python 3.11 | Python 3.12 |
 | --- | --- | --- |
-| Windows | Passed | Passed |
-| Ubuntu | Passed | Passed |
-| macOS | Passed | Passed |
+| Windows | Automatic | Automatic |
+| Ubuntu | Automatic | Automatic |
+| macOS | Manual opt-in | Manual opt-in |
 
-All six jobs passed in [CI run #2](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50757217470).
+Automatic CI runs on pull requests and pushes to main, rather than on
+every feature-branch push as well as its pull request. To run all six jobs,
+use the workflow's manual Run workflow option with include_macos enabled
+after this configuration reaches the default branch. Current macOS
+validation is deferred, not counted as passing.
+
+Historically, all six jobs passed in [CI run #2](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50757217470).
 
 Each job validates Python syntax, runs the source test suite,
 builds Python distributions, installs the wheel in an isolated
@@ -387,6 +403,7 @@ environment and repeats the complete regression suite.
 - [System architecture](docs/ARCHITECTURE.md)
 - [Native mode and AI integration](docs/NATIVE_AI.md)
 - [Production-readiness roadmap](docs/PRODUCTION_READINESS.md)
+- [Security policy and trust boundaries](docs/SECURITY.md)
 - [MozKit documentation](docs/MOZKIT.md)
 - [Contribution guidelines](CONTRIBUTING.md)
 
@@ -432,7 +449,8 @@ for limits and remaining hardening work.
 - [x] Scientific calculator
 - [x] Cross-platform keyboard implementation
 - [x] GitHub Actions configuration
-- [x] Cross-platform CI verification
+- [x] Historical cross-platform CI verification (v0.1.0)
+- [ ] Revalidate macOS on the next release candidate
 - [x] Installable Python package
 - [x] Independent Windows wheel installation
 - [x] Automated package installation CI

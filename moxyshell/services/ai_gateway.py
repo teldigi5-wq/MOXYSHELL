@@ -13,12 +13,14 @@ from urllib.request import (
     HTTPRedirectHandler, ProxyHandler, Request, build_opener,
 )
 
+from moxyshell import __version__
+
 DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
 ANTHROPIC_API_VERSION = "2026-10-21"
 _GEMINI_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", re.ASCII)
-USER_AGENT = "MOXYSHELL/0.1.0"  # Keep in sync with the release version.
+USER_AGENT = f"MOXYSHELL/{__version__}"
 MAX_RESPONSE_BYTES = 1_048_576
 MAX_SSE_LINE_BYTES = 65_536
 MAX_SSE_EVENT_BYTES = 131_072
@@ -82,6 +84,20 @@ def terminal_text(value):
         char for char in value
         if char in "\n\t" or (ord(char) >= 32 and not 127 <= ord(char) <= 159
                               and not 0xD800 <= ord(char) <= 0xDFFF)
+    )
+
+
+# Explicit Unicode bidirectional formatting controls, not ordinary RTL letters.
+_BIDI_CONTROLS = frozenset(
+    (0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A))
+)
+
+
+def display_text(value):
+    """Render untrusted text visibly without changing its retained/data value."""
+    return "".join(
+        f"\\u{ord(char):04x}" if ord(char) in _BIDI_CONTROLS else char
+        for char in terminal_text(value)
     )
 
 

@@ -5,6 +5,7 @@ from textwrap import wrap
 from moxyshell.services.system_info import HostInfo
 
 from moxyshell.ui.themes import ThemeManager
+from moxyshell.ui.safe_text import safe_terminal_text
 from moxyshell.ui.foxmark import render_fox
 
 
@@ -27,7 +28,7 @@ class StartupBanner:
         def add(text, color, bold=False):
 
             for line in wrap(
-                text,
+                safe_terminal_text(text, single_line=True),
                 width=width
             ):
                 lines.append(
@@ -218,13 +219,13 @@ def render_prompt(renderer, session):
     )
 
     identity = renderer.colorize(
-        f"{session.username}@{session.hostname}",
+        safe_terminal_text(f"{session.username}@{session.hostname}", single_line=True),
         palette.accent,
         bold=True
     )
 
     directory = renderer.colorize(
-        session.current_directory,
+        safe_terminal_text(session.current_directory, single_line=True),
         palette.secondary
     )
 

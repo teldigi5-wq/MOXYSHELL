@@ -1,6 +1,7 @@
 from moxyshell.services.moxyai.engine import MoxyAIEngine
 from moxyshell.services.moxyai.models import MoxyRequest
 from moxyshell.ui.thinking import ThinkingRenderer
+from moxyshell.ui.safe_text import safe_terminal_text
 
 
 class MoxyAICommands:
@@ -237,22 +238,22 @@ class MoxyAICommands:
                     continue
 
                 if question.lower() == "/memory":
-                    print(self.history([]))
+                    print(safe_terminal_text(self.history([])))
                     continue
 
                 if question.lower() == "/info":
-                    print(self.info([]))
+                    print(safe_terminal_text(self.info([])))
                     continue
 
                 if question.lower() == "/mode":
-                    print(self.mode([]))
+                    print(safe_terminal_text(self.mode([])))
                     continue
 
                 if question.lower().startswith("/mode "):
-                    print(self.mode(question.split()[1:]))
+                    print(safe_terminal_text(self.mode(question.split()[1:])))
                     continue
 
-                print(self._respond(question))
+                print(safe_terminal_text(self._respond(question)))
                 print()
 
             except (KeyboardInterrupt, EOFError):
@@ -260,6 +261,6 @@ class MoxyAICommands:
                 break
 
             except (ValueError, TypeError) as error:
-                print(f"Error: {error}")
+                print(safe_terminal_text(f"Error: {error}"))
 
         return "[MOXYAI] Returned to MOXYSHELL."

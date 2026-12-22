@@ -1,5 +1,6 @@
 
 from moxyshell.services.download import DownloadEngine
+from moxyshell.core.limits import MAX_DOWNLOAD_HISTORY
 from moxyshell.ui.progress import ProgressRenderer
 
 
@@ -187,5 +188,6 @@ class DownloadCommands:
             "Cancellation   : Ctrl+C",
             "Overwrite      : Disabled",
             "Network usage  : None",
+            f"History limit  : {MAX_DOWNLOAD_HISTORY} latest transfers",
             "Dependencies   : Python standard library",
         ])

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from moxyshell import __version__
+from moxyshell.core.limits import MAX_VFS_BYTES, MAX_VFS_DEPTH, MAX_VFS_NODES
 from moxyshell.vfs.models import VirtualFile, VirtualDirectory
 
 
@@ -36,7 +38,7 @@ class VirtualFileSystem:
         system.add(
             VirtualFile(
                 "version.txt",
-                "MOXYSHELL v0.1.0"
+                f"MOXYSHELL v{__version__}"
             )
         )
 
@@ -77,7 +79,62 @@ class VirtualFileSystem:
 
             parts.append(part)
 
+        if len(parts) > MAX_VFS_DEPTH:
+            raise ValueError("Maximum filesystem depth exceeded")
+
         return "/" + "/".join(parts)
+
+    @staticmethod
+    def _check_subtree_depth(node, destination):
+        # Root is depth 0. Inspect the whole subtree before copy/move so
+        # rejecting a deep descendant cannot leave partially changed state.
+        pending = [(node, destination.count("/"))]
+        while pending:
+            current, depth = pending.pop()
+            if depth > MAX_VFS_DEPTH:
+                raise ValueError("Maximum filesystem depth exceeded")
+            if isinstance(current, VirtualDirectory):
+                pending.extend((child, depth + 1)
+                               for child in current.children.values())
+
+    @staticmethod
+    def _text_bytes(value):
+        # Reject overlong individual strings before encoding a large copy.
+        if len(value) > MAX_VFS_BYTES:
+            raise ValueError("Maximum virtual filesystem storage exceeded")
+        return len(value.encode("utf-8"))
+
+    @classmethod
+    def _measure(cls, root):
+        """Count root, directories, files and UTF-8 names plus file contents."""
+        count = size = 0
+        pending = [root]
+        while pending:
+            node = pending.pop()
+            count += 1
+            size += cls._text_bytes(node.name)
+            if isinstance(node, VirtualDirectory):
+                pending.extend(node.children.values())
+            else:
+                size += cls._text_bytes(node.content)
+            if count > MAX_VFS_NODES:
+                raise ValueError("Maximum virtual filesystem nodes exceeded")
+            if size > MAX_VFS_BYTES:
+                raise ValueError("Maximum virtual filesystem storage exceeded")
+        return count, size
+
+    def capacity_used(self):
+        return self._measure(self.root)
+
+    def _check_growth(self, nodes=0, size=0):
+        # Mutations that cannot increase usage don't need a full-tree scan.
+        if nodes <= 0 and size <= 0:
+            return
+        count, used = self.capacity_used()
+        if count + nodes > MAX_VFS_NODES:
+            raise ValueError("Maximum virtual filesystem nodes exceeded")
+        if used + size > MAX_VFS_BYTES:
+            raise ValueError("Maximum virtual filesystem storage exceeded")
 
     def resolve(self, path, cwd="/"):
         normalized = self.normalize_path(path, cwd)
@@ -150,21 +207,32 @@ class VirtualFileSystem:
 
         if not parents:
             parent, name = self.resolve_parent(path, cwd)
+            if name in parent.children:
+                raise FileExistsError(normalized)
+            self._check_growth(1, self._text_bytes(name))
             node = VirtualDirectory(name)
             parent.add(node)
             return node
 
         node = self.root
+        parts = normalized.strip("/").split("/")
 
-        for part in normalized.strip("/").split("/"):
+        for index, part in enumerate(parts):
             if part not in node.children:
-                node.add(VirtualDirectory(part))
+                # All remaining components are new. Check the entire chain
+                # before creating any of them.
+                missing = parts[index:]
+                self._check_growth(len(missing),
+                                   sum(self._text_bytes(name) for name in missing))
+                for name in missing:
+                    child = VirtualDirectory(name)
+                    node.add(child)
+                    node = child
+                return node
 
             child = node.get(part)
-
             if not isinstance(child, VirtualDirectory):
                 raise NotADirectoryError(part)
-
             node = child
 
         return node
@@ -181,6 +249,7 @@ class VirtualFileSystem:
             node.write(node.read())
             return node
 
+        self._check_growth(1, self._text_bytes(name))
         node = VirtualFile(name)
         parent.add(node)
         return node
@@ -193,23 +262,34 @@ class VirtualFileSystem:
 
         return node.read()
 
-    def write_file(self, path, content, cwd="/"):
+    def _write_file(self, path, content, cwd, *, append):
         if not isinstance(content, str):
             raise TypeError("Content must be a string")
 
-        node = self.touch(path, cwd)
-        node.write(content)
+        parent, name = self.resolve_parent(path, cwd)
+        size = self._text_bytes(content)
+        if name in parent.children:
+            node = parent.get(name)
+            if not isinstance(node, VirtualFile):
+                raise IsADirectoryError(path)
+            growth = size if append else size - self._text_bytes(node.content)
+            self._check_growth(size=growth)
+            if append:
+                node.append(content)
+            else:
+                node.write(content)
+            return node
 
+        self._check_growth(1, self._text_bytes(name) + size)
+        node = VirtualFile(name, content)
+        parent.add(node)
         return node
+
+    def write_file(self, path, content, cwd="/"):
+        return self._write_file(path, content, cwd, append=False)
 
     def append_file(self, path, content, cwd="/"):
-        if not isinstance(content, str):
-            raise TypeError("Content must be a string")
-
-        node = self.touch(path, cwd)
-        node.append(content)
-
-        return node
+        return self._write_file(path, content, cwd, append=True)
 
     def list_directory(self, path=".", cwd="/"):
         node = self.resolve(path, cwd)
@@ -263,6 +343,10 @@ class VirtualFileSystem:
         if name in parent.children:
             raise FileExistsError(dst)
 
+        self._check_subtree_depth(node, dst)
+        count, size = self._measure(node)
+        size += self._text_bytes(name) - self._text_bytes(node.name)
+        self._check_growth(count, size)
         cloned = deepcopy(node)
         cloned.name = name
 
@@ -294,6 +378,8 @@ class VirtualFileSystem:
         if dst_name in dst_parent.children:
             raise FileExistsError(dst)
 
+        self._check_subtree_depth(node, dst)
+        self._check_growth(size=self._text_bytes(dst_name) - self._text_bytes(src_name))
         src_parent.remove(src_name)
 
         node.name = dst_name

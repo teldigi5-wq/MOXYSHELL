@@ -57,3 +57,17 @@ def report():
         "Peak RAM and cumulative CPU time are not idle usage benchmarks.",
     ])
     return "\n".join(rows)
+
+
+def metrics():
+    """Versioned, offline process metrics for machine-readable diagnostics."""
+    host = None
+    if os.environ.get("MOXYSHELL_HIDE_HOST_INFO") != "1":
+        host = dict(HostInfo.detect().rows())
+    return {
+        "schema_version": 1,
+        "host": host,
+        "process_peak_ram_bytes": peak_memory_bytes(),
+        "process_cpu_seconds": time.process_time(),
+        "ai_connectivity": "not_checked",
+    }

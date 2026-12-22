@@ -238,3 +238,22 @@ The `ai-action --audit` switch records an approval row before executing a suppor
 ## Explicit workspace path policy
 
 For scoped read-only actions, user-supplied workspace and relative directory arguments are validated independently of the model. The root is canonicalized and ordinary directory components are checked for symlinks/reparse points, relative-path ambiguity and traversal. Directory identities are captured before the provider request and checked again before preview and execution. The model receives a restricted action catalog, never the selected path. This is a best-effort path policy for fixed read-only operations, not a race-free confinement mechanism, mount boundary or OS sandbox.
+
+## Explicit text creation
+
+The separate `ai-create` subcommand receives a user-selected workspace and filename. The provider supplies only a bounded plain-text draft, validated before rendering an escaped full preview with a digest. The approval token is CREATE. After approval, optional audit start is committed, the workspace is revalidated, and a new file is opened exclusively (with descriptor-relative/no-follow checks on supported POSIX systems). Existing files are never opened for writing. Windows path-based checks are not race-free. The operation writes exact UTF-8 bytes and does not invoke a shell, upload the result, or retry. A failed write can leave a partial new file.
+
+## Controlled revised text copies
+
+The separate `ai-revise` subcommand reads one explicitly selected, bounded plain-text source with regular-file/link/identity checks. It displays the full escaped source and selected endpoint and requires SEND before providing the source and task to the model. A strict JSON response is parsed into a revised draft, the source is checked again, and a unified escaped diff and digests are displayed. CREATE approval authorizes only a separate exclusive new-file write; the source is never opened for writing. The original is rechecked immediately before creation, and optional local auditing records metadata only. This is deliberately a copy workflow, not an in-place editor or race-free sandbox.
+
+
+## Virtual filesystem capacity
+
+The virtual tree enforces a maximum of 64 path components, 10,000 total
+nodes (root included), and 16 MiB of combined UTF-8 names and file contents.
+The limits are shared with snapshot validation where applicable. Growth
+operations are checked before mutation; replacing a file checks its net
+byte change, and recursive copies check the entire new subtree. These are
+logical storage budgets, not a process-level memory cap. The separate
+serialized snapshot size limit includes JSON overhead.

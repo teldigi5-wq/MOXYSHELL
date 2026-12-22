@@ -8,6 +8,8 @@ from decimal import (
     Decimal,
     DecimalException,
     Context,
+    DivisionByZero, InvalidOperation, Overflow, Underflow, Subnormal,
+    ROUND_HALF_EVEN,
     localcontext
 )
 
@@ -51,9 +53,14 @@ class ScientificMathEngine:
                     "Non-finite number"
                 )
 
+            # Canonicalize signed/scale-bearing zero. Otherwise a zero
+            # literal with a huge exponent can carry that scale across calls.
+            if not value:
+                return Decimal(0)
+
             magnitude = value.copy_abs()
 
-            if value and value.adjusted() < -2000:
+            if value.adjusted() < -2000:
 
                 raise ValueError(
                     "Minimum magnitude limit exceeded"
@@ -385,6 +392,9 @@ class ScientificMathEngine:
                 float(args[0])
             )
 
+            if args[0] and angle == 0:
+                raise ValueError("Trigonometric angle underflow")
+
             if name == "sin":
 
                 result = math.sin(angle)
@@ -545,6 +555,9 @@ class ScientificMathEngine:
                     "Unsupported function call"
                 )
 
+            if len(node.args) > cls.MAX_FUNCTION_ARGS:
+                raise ValueError("Maximum function argument limit exceeded")
+
             args = [
                 cls.evaluate(
                     arg,
@@ -627,10 +640,17 @@ class ScientificMathEngine:
                 "Expression complexity limit exceeded"
             )
 
+        # Use an explicit policy rather than inheriting global Decimal
+        # defaults. In particular never silently round an underflow to zero.
         context = Context(
             prec=precision,
+            rounding=ROUND_HALF_EVEN,
             Emax=2000,
-            Emin=-2000
+            Emin=-2000,
+            capitals=1,
+            clamp=0,
+            flags=[],
+            traps=[InvalidOperation, DivisionByZero, Overflow, Underflow, Subnormal]
         )
 
         try:

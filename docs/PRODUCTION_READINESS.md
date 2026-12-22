@@ -33,8 +33,11 @@ review before implementation.
 
 The v0.1.0 release is immutable for this development path: do not replace its
 tag or packages. Develop the next release on reviewed branches, run the
-existing Windows/Ubuntu/macOS matrix and perform clean wheel installation
-before tagging a new version. The current changes do not update the package
+default Windows/Ubuntu matrix and perform clean wheel installation.
+macOS CI is temporarily opt-in because hosted runner jobs could not acquire
+runners. Treat macOS validation as deferred for current changes; before
+claiming macOS compatibility for a new release, run the full six-job matrix
+on the candidate with manual workflow dispatch and include_macos enabled. The current changes do not update the package
 version or publish a new release.
 
 For privacy, set `MOXYSHELL_HIDE_HOST_INFO=1` before launch to suppress
@@ -52,6 +55,10 @@ not sent by this feature to a server.
 | Pipeline stages | 16 (existing limit) |
 | Pipeline output | 16 MiB UTF-8 (existing limit) |
 | Session history | 1,000 entries and 1,048,576 code points |
+| Virtual filesystem depth (root = 0, including files) | 64 |
+| Virtual filesystem nodes (root, files and directories) | 10,000 |
+| Virtual filesystem storage (UTF-8 names and file contents) | 16 MiB |
+| Simulated download history | 1,000 latest records |
 | Saved or active aliases | 1,000 entries and 1,048,576 combined name/expansion code points |
 
 Excessive command length is rejected before recording history. Invalid but
@@ -64,8 +71,23 @@ The interactive editor discards an overlong line rather than executing
 a truncated command. Ctrl+U explicitly clears the line and overflow state.
 The plain input fallback still relies on Python's input() and validates
 the result before execution. These limits are not a hard process-memory
-cap, and terminal escape sanitization, virtual filesystem quotas, transfer
-history bounds and calculator review remain separate work.
+cap. Live path validation and copy/move preflight enforce the same
+64-level depth limit as snapshots; over-depth operations leave the tree unchanged.
+Simulated download history evicts the oldest records without deleting virtual
+files; history remains session-local.
+
+The virtual filesystem additionally checks the combined UTF-8 byte size of
+node names (including root) and file contents, plus the number of nodes before
+growth. New files, overwrites, appends, recursive directory creation, subtree
+copies and name growth via moves are preflighted; a rejected primitive does
+not alter the existing tree or its timestamps. Deletion and shrinking can
+free capacity. State loading validates the candidate tree before replacing
+the live state. The serialized snapshot has its own 16 MiB limit; metadata
+and JSON escaping can cause saving to reach that limit earlier than the
+live storage quota. Capacity checks scan the virtual tree on growth, and do
+not bound transient allocations, total Python RAM, native shell processes,
+AI inference, or external Python code directly mutating model objects.
+Multi-operation commands are not general transactions.
 
 
 ## Native/AI initial development gate
@@ -77,3 +99,106 @@ history bounds and calculator review remain separate work.
 - Local HTTP or remote HTTPS only; bounded response size and per-operation timeout.
 - Validate real Windows, Linux and macOS terminal behavior, local and remote
   provider compatibility, and review the security boundaries before release.
+
+## Offline baseline measurement
+
+Use `moxyshell benchmark --samples 5 --json` to record a fresh-process diagnostic baseline on each supported OS and Python version. The workload excludes AI requests and hides host probes. Track wall-time minimum/median/maximum, process CPU median and maximum sampled peak RAM. Do not compare mixed machines as a regression gate, or interpret peak RAM as idle RAM; interactive workloads, native subprocesses and provider inference require separate measurements. A 15-second timeout is per benchmark child, not an application-wide execution limit. No production resource thresholds have been established yet.
+
+## Distribution integrity checks
+
+CI verifies the wheel and source archive against the checked-out source before installing the wheel. The verifier checks exact expected file membership and bytes, wheel RECORD SHA-256 and sizes, MIT license, package version, pure-Python wheel tag, zero declared runtime dependencies, and console entry point. It rejects unexpected members, path traversal, links, case collisions and oversized members/archives without extracting or executing the distributions. Use one freshly built wheel and source archive from a trusted, unchanged source tree.
+
+The verifier prints distribution SHA-256 digests for local comparison. It is not a malware/secret scanner, signature, authenticated provenance, SBOM, reproducibility guarantee, or proof of an uncompromised build environment. The archives and source should not be concurrently modified. Archive validation is scoped to MOXYSHELL's current setuptools distribution layout. Signed releases and broader supply-chain review remain pending.
+
+## Security review baseline
+
+See [security policy and trust boundaries](SECURITY.md) for the current
+threat-model baseline and reporting guidance. AI display rendering visibly
+escapes explicit bidirectional formatting controls without rewriting
+conversation history or structured action data. This is one targeted
+display-hardening measure, not a complete audit. Virtual command results,
+prompt fields, interactive editor history/completions, offline assistant output
+and download progress labels escape control characters at display time.
+Theme styling is applied by the renderer, not supplied by command results.
+Stored data and programmatic pipeline results are unchanged. Review of filesystem
+race conditions, residual display spoofing and quota performance, native shell behavior,
+provider privacy, dependency/build provenance and recovery remains open.
+
+## Calculator review baseline
+
+Both calculators use bounded AST evaluation rather than executing Python.
+The basic engine preflights integer powers that provably exceed its magnitude
+limit. Scientific mode uses an explicit Decimal context (round-to-nearest,
+ties-to-even, fixed exponent limits, explicit domain/overflow/underflow traps),
+canonicalizes zero, rejects oversized function argument lists before evaluating
+them, and rejects nonzero angles that underflow during radians conversion.
+Basic floating-point arithmetic and scientific trigonometry are approximate;
+the bounds are not a formal numerical verification or a hard wall-time cap.
+
+
+## Snapshot parser and recovery baseline
+
+Version-1 snapshots retain the 16 MiB encoded size limit. Before decoding
+JSON, a quote-aware structural scan bounds nesting to 132 levels and
+structural punctuation outside quoted strings to 162,064 characters.
+These limits accommodate the maximum virtual tree and alias counts; quoted
+file contents do not consume the structural budget. Duplicate keys,
+nonstandard JSON constants, unsupported fields and invalid UTF-8 alias
+expansions are rejected. Version-1 snapshots produced by MOXYSHELL remain
+compatible; manually extended snapshots with additional fields are rejected.
+Validation precedes live state replacement. Regression tests cover dense and
+deep malformed input, maximum valid node/alias counts and depth, escaped
+strings, and a failed file fsync preserving the previous snapshot. This
+does not guarantee recovery after power loss, directory metadata durability,
+or protection from hostile concurrent changes to the host snapshot path.
+
+
+## Snapshot file boundary
+
+Snapshot reads reject non-regular files, multiple hard links and leaf
+reparse points; compare the selected path's identity to the opened file
+descriptor and check size and timestamps before and after the bounded read.
+On platforms providing them, non-following and nonblocking open flags reduce
+the risk of following a replaced leaf or blocking on a FIFO. Saving rejects
+non-ordinary existing destinations and checks that the destination remains
+unchanged immediately before atomic replacement, including when no snapshot
+existed at entry. A detected conflict removes the temporary file and leaves
+the competing writer's destination intact. These are best-effort checks,
+not a lock or atomic compare-and-swap. Ancestor links, concurrent changes
+after the final check, filesystems with weak metadata semantics, and
+power-loss durability remain outside these guarantees.
+
+
+## Version consistency and release gate
+
+The package version is declared once in `moxyshell/__init__.py` as
+`__version__`. Setuptools reads that attribute for package metadata.
+The CLI `--version`, fresh virtual session, initial virtual version file,
+offline AI context and HTTP User-Agent use the declaration. The verifier
+reads the literal from the selected source without importing that source,
+checks the dynamic setuptools configuration and compares both archives and
+metadata against it. Currently the verifier requires canonical
+MAJOR.MINOR.PATCH versions, not prerelease or local version suffixes. The
+installed-wheel check compares its metadata and CLI to the checkout.
+Restored virtual files are user data and are not automatically rewritten
+during upgrades. Existing version-1 snapshot schema and internal service
+versions are separate from the package version.
+
+The development branch still declares 0.1.0. This is not permission to
+replace the existing public v0.1.0 artifacts. Only change the declaration
+for an explicitly approved new release, rebuild into an empty distribution
+directory, verify, test clean installation and then tag the exact verified
+commit. Review release notes, public release links and README badges separately.
+
+
+## Temporary CI runner policy
+
+Automatic CI covers Python 3.11 and 3.12 on Windows and Ubuntu, on pull
+requests and pushes to main. Manual workflow dispatch with include_macos
+enabled adds the identical two macOS jobs; the option is false by default.
+This avoids duplicate automatic feature-branch push runs and temporarily
+defers macOS runner allocation. No macOS tests are removed or marked as
+passed. Earlier cancelled runs and jobs remain historical evidence.
+Restore automatic macOS coverage once runner availability improves, and
+require current successful macOS results before advertising tested macOS
+support for a later release.

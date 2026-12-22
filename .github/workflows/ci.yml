@@ -2,8 +2,15 @@ name: MOXYSHELL CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: "Include macOS runners (temporarily opt-in)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,10 +27,9 @@ jobs:
       fail-fast: false
 
       matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
+        # macOS ARM64 hosted runner allocation is temporarily unreliable.
+        # Keep the full test suite available on explicit manual dispatch.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.include_macos && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
 
         python:
           - "3.11"
@@ -58,6 +64,9 @@ jobs:
 
       - name: Build Python distributions
         run: python -m build
+
+      - name: Verify distribution integrity against source
+        run: python -m moxyshell verify-dist --directory dist --source .
 
       - name: Verify installed wheel
         run: python scripts/verify_installation.py

@@ -386,8 +386,13 @@ idle resource usage, and do not contact an AI provider.
   remains on stdout. Discovery accepts at most 1,000 model entries.
   For streaming, framing counts toward the 1 MiB response limit.\n  Default network timeout is
   30 seconds per socket operation (not an absolute wall-clock deadline).
-- Response text is printed after filtering terminal control characters.
-  It may still contain misleading content. It is not interpreted as code.
+- Response text is printed after filtering terminal control characters. Explicit
+  Unicode bidirectional formatting controls appear as visible `\uXXXX` escapes
+  in buffered and streamed chat output and endpoint displays. Ordinary Unicode
+  letters, including RTL text, and joiners remain supported. This display-only
+  transformation does not alter retained chat context or structured action data.
+  It does not prevent visually similar characters, deceptive text, or false
+  claims. Model text is not interpreted as code.
 - The AI gateway is not a permission or isolation boundary for native commands.
 
 The existing default launch remains `moxyshell` (or `moxyshell --virtual`).
@@ -427,3 +432,37 @@ moxyshell ai-action --profile PROFILE_NAME --workspace . --directory moxyshell/s
 The optional `--workspace` selects an existing directory, and `--directory` selects an existing relative directory inside it (defaults to `.`). Absolute/drive-relative subpaths, parent traversal, Windows reserved or ambiguous names, symlinks and reparse points at the selected root or descendant directory components are rejected. Both slash conventions are accepted for relative paths. The canonical workspace root and selected directory are displayed before approval. The path and directory identities are checked again immediately before the operation, including after approval and audit recording. Scope validation occurs before contacting the provider. The provider receives only the prompt and the restricted filesystem action catalog, not the selected paths. In workspace mode only disk-space and immediate directory listing are available; disk usage describes the filesystem containing the directory, not the workspace's own size. No file contents are read.
 
 This is not OS-level isolation: filesystem mounts may be present inside the workspace, and a concurrent path replacement between the final check and the actual filesystem call cannot be ruled out. Use trusted local directories; filesystem operations remain subject to current user permissions and may block on slow mounts. No model-defined paths, recursive scans, writes, or arbitrary shell execution are enabled. Without these options the original current-directory behavior remains available. Optional audit records intentionally omit paths.
+
+## Approval-controlled text file creation
+
+```bash
+moxyshell ai-create --profile PROFILE_NAME --workspace . --directory docs --filename notes.txt --audit "Draft a short project note"
+```
+
+The user must select an existing workspace and a simple new filename ending with lowercase `.txt`. An optional relative directory defaults to the root. Filename characters are restricted to ASCII letters, digits, underscores and hyphens (starting with a letter or digit; maximum 64 characters before the extension); reserved Windows device names are rejected. Existing targets, invalid paths and non-interactive requests are rejected before contacting the provider. The provider receives the prompt and a fixed drafting instruction only, not the selected filename, paths, file contents or local diagnostics.
+
+The model returns a strict JSON object containing a text draft or null. Invalid, truncated, control-containing and oversized drafts are rejected. The preview displays the exact destination, byte length, SHA-256 and every text line in escaped form. Only the exact interactive input `CREATE` authorizes writing those UTF-8 bytes. No shell execution, upload, overwrite, existing-file edit, recursive creation or script-file generation is enabled. The operation uses exclusive creation and never retries automatically. An interrupted or failed write can leave a partial new file; inspect it locally. Optional audit metadata records the action type and outcome without content or paths.
+
+On supported POSIX systems, directory-descriptor-relative creation and no-follow checks provide additional protection against directory substitutions. On Windows, the standard-library implementation uses path revalidation immediately before exclusive creation. Neither is a full sandbox or guarantees confinement under concurrent hostile directory moves or mount changes. Use trusted workspaces and review all generated text. This is experimental, not a production-grade write sandbox.
+
+## Controlled text revision (separate copy)
+
+```bash
+moxyshell ai-revise --workspace . --directory docs --source notes.txt --filename revised-notes.txt --profile PROFILE_NAME --audit "Improve clarity"
+```
+
+This workflow intentionally does not edit the original in place. Both names follow the simple .txt filename restrictions, and the output must not exist. The selected source must be an existing regular single-link UTF-8 text file of 1–8192 bytes; links, reparse points, hard links, invalid UTF-8 and non-printable controls are refused. LF and CRLF source line endings are accepted; the generated copy uses the AI's validated LF text. No file enumeration or additional source reads are sent to the provider.
+
+Unlike ai-create, revision requires sharing the entire selected source and the user task with the chosen endpoint. MOXYSHELL displays the source contents in escaped form, model and endpoint, and requires exact `SEND` before contacting the provider. Use a trusted local model or review privacy implications first; cancellation before SEND does not transmit the source. After a valid non-identical revision, MOXYSHELL shows a unified escaped line diff, original and new digests, and exact output path. A separate `CREATE` confirmation is required. Cancelling after SEND cannot undo the already-sent request. The original identity and exact bytes are rechecked before sending, after the response, and immediately before output creation. If modified, the revision is refused; the original is never overwritten. The existing exclusive creation primitive and its limitations apply. The optional local audit stores only action metadata, not either filename, source, draft or prompt.
+
+AI output is unverified and may invent facts. This copy-based workflow preserves the original but is not an in-place editor, race-free filesystem sandbox, or protection against disclosure by a selected endpoint. Windows path races and slow filesystem operations remain limitations.
+
+## Offline performance benchmark
+
+```bash
+moxyshell doctor --json
+moxyshell benchmark --samples 5
+moxyshell benchmark --samples 5 --json
+```
+
+JSON diagnostics use a versioned format. The benchmark starts 3–20 fresh Python processes running `moxyshell doctor --json` with host detail probes hidden, no model/provider calls, and a 15-second child timeout. Wall time includes launch, imports, diagnostics and exit. CPU time and peak RAM are measured from the child process up to its diagnostic sample point, not the benchmark parent. The report provides minimum/median/maximum elapsed time, median CPU time and maximum available peak RAM with sample count; unsupported memory measurements remain unavailable. Results vary by machine, OS, Python version, import caches and system load. They do not quantify idle interactive-shell, native child-command, GPU, local inference or remote provider usage. JSON output contains no paths, API keys, prompts, or model responses.

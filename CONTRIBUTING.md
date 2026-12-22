@@ -99,6 +99,7 @@ Install build tooling in an isolated development environment:
 ```bash
 python -m pip install build
 python -m build
+python -m moxyshell verify-dist --directory dist --source .
 python scripts/verify_installation.py
 ```
 

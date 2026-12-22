@@ -5,6 +5,7 @@ import sys
 import shutil
 
 from moxyshell.ui.themes import ThemeManager
+from moxyshell.ui.safe_text import safe_terminal_text
 
 
 class TerminalRenderer:
@@ -63,7 +64,7 @@ class TerminalRenderer:
 
     def colorize(self, text, hex_color, bold=False):
 
-        text = str(text)
+        text = safe_terminal_text(text)
 
         red, green, blue = self.rgb(hex_color)
 

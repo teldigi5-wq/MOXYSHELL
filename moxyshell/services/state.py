@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import stat
 import tempfile
 
 from datetime import datetime, timezone
@@ -9,6 +10,7 @@ from pathlib import Path
 from moxyshell.core.parser import parse_command
 from moxyshell.core.limits import (
     MAX_ALIASES as SESSION_MAX_ALIASES,
+    MAX_VFS_DEPTH, MAX_VFS_NODES,
     validate_alias_budget
 )
 from moxyshell.vfs.filesystem import VirtualFileSystem
@@ -21,9 +23,15 @@ class StateStore:
     VERSION = 1
 
     MAX_SIZE = 16 * 1024 * 1024
-    MAX_DEPTH = 64
-    MAX_NODES = 10000
+    MAX_DEPTH = MAX_VFS_DEPTH
+    MAX_NODES = MAX_VFS_NODES
     MAX_ALIASES = SESSION_MAX_ALIASES
+
+    # A directory uses a JSON object and children array at each tree level.
+    # Bound parser work before constructing Python objects from untrusted JSON.
+    MAX_JSON_DEPTH = 2 * MAX_DEPTH + 4
+    MAX_JSON_STRUCTURE = 16 * MAX_NODES + 2 * MAX_ALIASES + 64
+    _JSON_MARKERS = re.compile(rb'["\\{}\[\],:]')
 
     DEFAULT_PATH = (
         Path.home()
@@ -89,6 +97,53 @@ class StateStore:
             result[key] = value
 
         return result
+
+    @classmethod
+    def _check_json_structure(cls, payload):
+        """Bound depth and structural punctuation outside quoted strings.
+
+        json.loads remains responsible for syntax and escape validation.
+        A backslash inside a string escapes exactly the following byte for
+        purposes of identifying ASCII JSON structural markers.
+        """
+        depth = count = 0
+        quoted = False
+        escaped_until = -1
+        for match in cls._JSON_MARKERS.finditer(payload):
+            if match.start() <= escaped_until:
+                continue
+            marker = match.group()
+            if quoted:
+                if marker == b"\\":
+                    escaped_until = match.start() + 1
+                elif marker == b'"':
+                    quoted = False
+                continue
+            if marker == b'"':
+                quoted = True
+                continue
+            if marker == b"\\":
+                continue
+            count += 1
+            if count > cls.MAX_JSON_STRUCTURE:
+                raise ValueError("Workspace snapshot JSON structure exceeds limit")
+            if marker in (b"{", b"["):
+                depth += 1
+                if depth > cls.MAX_JSON_DEPTH:
+                    raise ValueError("Workspace snapshot JSON depth exceeds limit")
+            elif marker in (b"}", b"]"):
+                depth -= 1
+                if depth < 0:
+                    raise ValueError("Invalid workspace snapshot JSON structure")
+
+    @staticmethod
+    def _reject_constant(value):
+        raise ValueError("Nonstandard JSON numeric constant")
+
+    @staticmethod
+    def _require_fields(data, expected):
+        if not isinstance(data, dict) or data.keys() != expected:
+            raise ValueError("Unexpected workspace snapshot fields")
 
     def _encode_node(
         self, node, counter, depth=0
@@ -171,6 +226,10 @@ class StateStore:
 
         if kind == "file":
 
+            self._require_fields(data, {
+                "name", "created_at", "modified_at", "type", "content"
+            })
+
             if depth == 0:
                 raise ValueError("Root must be a directory")
 
@@ -188,6 +247,10 @@ class StateStore:
 
         if kind != "directory":
             raise ValueError("Unknown node type")
+
+        self._require_fields(data, {
+            "name", "created_at", "modified_at", "type", "children"
+        })
 
         children = data.get("children")
 
@@ -219,6 +282,7 @@ class StateStore:
 
     def capture(self, shell):
 
+        shell.fs.capacity_used()
         return {
             "format": "MOXYSHELL_STATE",
             "version": self.VERSION,
@@ -246,8 +310,9 @@ class StateStore:
 
     def validate(self, data, shell):
 
-        if not isinstance(data, dict):
-            raise ValueError("Invalid workspace snapshot")
+        self._require_fields(data, {
+            "format", "version", "saved_at", "filesystem", "session"
+        })
 
         if data.get("format") != "MOXYSHELL_STATE":
             raise ValueError("Unknown snapshot format")
@@ -269,8 +334,9 @@ class StateStore:
 
         session = data.get("session")
 
-        if not isinstance(session, dict):
-            raise ValueError("Invalid session data")
+        self._require_fields(session, {
+            "current_directory", "theme", "aliases"
+        })
 
         theme = session.get("theme")
 
@@ -303,6 +369,8 @@ class StateStore:
             if not isinstance(expansion, str):
                 raise ValueError("Invalid alias expansion")
 
+            # Reject lone surrogates that cannot be written as UTF-8.
+            expansion.encode("utf-8")
             target, _ = parse_command(expansion)
 
             if target is None:
@@ -312,6 +380,7 @@ class StateStore:
 
         candidate = VirtualFileSystem()
         candidate.root = root
+        candidate.capacity_used()
 
         cwd = session.get("current_directory")
 
@@ -331,7 +400,29 @@ class StateStore:
             "nodes": counter[0]
         }
 
+    @staticmethod
+    def _file_identity(info):
+        if (not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0)
+                & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise ValueError("Snapshot must be an ordinary single-link file")
+        return info.st_dev, info.st_ino
+
+    @classmethod
+    def _file_state(cls, info):
+        return (cls._file_identity(info), info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns)
+
+    def _destination_state(self):
+        try:
+            return self._file_state(self.path.lstat())
+        except FileNotFoundError:
+            return None
+
     def save(self, shell):
+
+        previous = self._destination_state()
 
         data = self.capture(shell)
 
@@ -371,6 +462,8 @@ class StateStore:
 
                 os.fsync(file.fileno())
 
+            if self._destination_state() != previous:
+                raise ValueError("Snapshot destination changed during save")
             os.replace(temporary, self.path)
 
         finally:
@@ -386,20 +479,47 @@ class StateStore:
 
     def read(self):
 
-        with self.path.open("rb") as file:
+        path_info = self.path.lstat()
+        identity = self._file_identity(path_info)
+        if path_info.st_size > self.MAX_SIZE:
+            raise ValueError("Workspace snapshot is too large")
 
-            payload = file.read(
-                self.MAX_SIZE + 1
-            )
+        flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                 | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
+        fd = os.open(self.path, flags)
+        try:
+            file = os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
 
+        with file:
+            before = self._file_state(os.fstat(file.fileno()))
+            # Windows path and handle timestamps can differ after a write.
+            # Compare identity across interfaces, and state on the same handle.
+            if before[0] != identity:
+                raise ValueError("Snapshot changed before reading")
+            if before[1] > self.MAX_SIZE:
+                raise ValueError("Workspace snapshot is too large")
+            payload = file.read(self.MAX_SIZE + 1)
+            if self._file_state(os.fstat(file.fileno())) != before:
+                raise ValueError("Snapshot changed while reading")
+
+        if (self._file_state(self.path.lstat()) != self._file_state(path_info)
+                or len(payload) != before[1]):
+            raise ValueError("Snapshot changed while reading")
         if len(payload) > self.MAX_SIZE:
             raise ValueError("Workspace snapshot is too large")
+
+        self._check_json_structure(payload)
 
         try:
 
             return json.loads(
                 payload.decode("utf-8"),
-                object_pairs_hook=self._unique_object
+                object_pairs_hook=self._unique_object,
+                parse_constant=self._reject_constant
             )
 
         except (
@@ -445,4 +565,4 @@ class StateStore:
 
     def exists(self):
 
-        return self.path.is_file()
+        return self._destination_state() is not None

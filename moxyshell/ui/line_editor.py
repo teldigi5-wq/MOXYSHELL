@@ -11,6 +11,7 @@ from moxyshell.core.history import HistoryNavigator
 from moxyshell.core.line_buffer import LineBuffer
 from moxyshell.core import limits
 from moxyshell.ui.posix_keys import PosixKeyReader
+from moxyshell.ui.safe_text import safe_terminal_text
 
 
 ANSI_PATTERN = re.compile(
@@ -175,7 +176,8 @@ class InteractiveLineEditor:
         # Walk only the portion needed for the visible viewport, rather
         # than repeatedly measuring an entire long command.
         while start > 0:
-            char_width = self.character_width(buffer.text[start - 1])
+            display = safe_terminal_text(buffer.text[start - 1], single_line=True)
+            char_width = self.display_width(display)
             if cursor_width + char_width >= available:
                 break
             start -= 1
@@ -184,8 +186,8 @@ class InteractiveLineEditor:
         visible = []
         visible_width = 0
         for index in range(start, len(buffer.text)):
-            character = buffer.text[index]
-            char_width = self.character_width(character)
+            character = safe_terminal_text(buffer.text[index], single_line=True)
+            char_width = self.display_width(character)
             if visible_width + char_width > available:
                 break
             visible.append(character)
@@ -351,7 +353,8 @@ class InteractiveLineEditor:
                         self.output.write(
                             "\n"
                             + "\n".join(
-                                completion.candidates
+                                safe_terminal_text(candidate, single_line=True)
+                                for candidate in completion.candidates
                             )
                             + "\n"
                         )

@@ -116,6 +116,14 @@ class CalculatorEngine:
                         "Exponent limit exceeded"
                     )
 
+                # An integer-power lower bound avoids constructing an
+                # intermediate known to exceed the allowed magnitude.
+                if (type(left) is int and type(right) is int
+                        and right > 0 and abs(left) > 1
+                        and (abs(left).bit_length() - 1) * right
+                            >= cls.MAX_MAGNITUDE.bit_length()):
+                    raise ValueError("Numeric magnitude limit exceeded")
+
             try:
 
                 result = operation(

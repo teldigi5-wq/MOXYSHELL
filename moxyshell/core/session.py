@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from time import monotonic
 
+from moxyshell import __version__
 from moxyshell.core import limits
 
 
@@ -21,7 +22,7 @@ class ShellSession:
         default_factory=lambda: {
             "HOME": "/",
             "SHELL": "MOXYSHELL",
-            "VERSION": "0.1.0",
+            "VERSION": __version__,
             "MODE": "VIRTUAL"
         }
     )
