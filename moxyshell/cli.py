@@ -16,6 +16,7 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--virtual", action="store_true", help="start the virtual shell (default)")
     modes.add_argument("--native", action="store_true", help="explicitly start a real OS shell")
+    modes.add_argument("--root", action="store_true", help="explicitly request an administrator/root OS shell")
     commands = parser.add_subparsers(dest="command")
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
@@ -121,7 +122,7 @@ def main(argv=None):
     integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
     args = parser.parse_args(argv)
 
-    if args.command and (args.virtual or args.native):
+    if args.command and (args.virtual or args.native or args.root):
         parser.error("Use subcommands without a shell mode flag")
 
     if args.command == "ai-audit":
@@ -353,6 +354,22 @@ def main(argv=None):
             return 1
         except KeyboardInterrupt:
             return 130
+
+    if args.root:
+        if not native.interactive_terminal():
+            print("Root mode requires an interactive terminal.", file=sys.stderr)
+            return 2
+        from moxyshell.services import native_root
+        print("MOXYSHELL | Root / Administrator requested", flush=True)
+        print("Elevated commands can change or delete system files. OS authorization applies. Type exit to leave.", flush=True)
+        try:
+            return native_root.launch_root()
+        except native_root.ElevationCancelled as error:
+            print(str(error), file=sys.stderr)
+            return 130
+        except OSError as error:
+            print(f"Root shell unavailable: {error}", file=sys.stderr)
+            return 1
 
     if args.native:
         if not native.interactive_terminal():

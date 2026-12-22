@@ -34,6 +34,20 @@ The released v0.1.0 is a virtual terminal. Current development adds an
 explicit native mode that hands control to the operating system's shell,
 plus an opt-in text-only AI gateway. Virtual mode remains the default.
 
+For authorized system administration, opt in explicitly:
+
+```bash
+python -m moxyshell --root
+```
+
+Windows requests normal UAC elevation for a separate system PowerShell window
+(starting in the Windows system directory); Linux/macOS request a root Bash/Zsh
+session using `sudo` and its configured policy. Already elevated sessions
+can hand off directly. Denial is not bypassed, no arbitrary command arguments
+are accepted, and AI tools gain no automatic privileges. This mode is
+destructive-capable; type `exit` to leave. The implementation has automated
+regression coverage; live approved elevation and cross-platform CI are pending.
+
 **Release status:** v0.1.0 Alpha is the published release. This branch
 prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
 production-ready release. See the [development stages](#development-roadmap)

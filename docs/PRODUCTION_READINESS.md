@@ -79,6 +79,11 @@ recorded for the candidate commit.
     validation of this increment are pending.
 - M4.3c: multi-source AI research with source-sharing approval and citation
   validation; no automatic execution of retrieved instructions.
+- Native root/administrator mode: explicit interactive `--root` through
+  Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
+  Root shell uses fixed system executables and OS authorization. Verify actual
+  elevation and denied/cancelled sessions on each OS; automated tests mock
+  privilege-changing calls and read-only Windows probes check API availability.
 - Native-shell usability milestone: configurable choice of trusted installed
   shells (PowerShell, pwsh, cmd, Bash and Zsh where supported), opt-in normal
   profile loading and native default preference. Preserve real user permissions,
