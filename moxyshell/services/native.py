@@ -56,23 +56,23 @@ def resolve_native_shell(platform_name=None, *, choice="auto", profiles=False):
     if choice not in SHELL_CHOICES:
         raise OSError("Invalid native shell selection; choose auto, powershell, pwsh, cmd, bash, zsh or sh")
     if platform_name == "win32":
-        names = ("powershell",) if choice == "auto" else (choice,)
+        names = ("powershell", "cmd") if choice == "auto" else (choice,)
         for name in names:
             for path in _windows_candidates(name):
                 if path.is_file():
                     return _shell_for(name, path, profiles)
     elif platform_name == "darwin" or platform_name.startswith("linux"):
-        if choice == "auto":
-            names = ("zsh", "sh") if platform_name == "darwin" else ("bash", "sh")
-            for name in names:
-                path = "/bin/" + name
-                if os.access(path, os.X_OK):
-                    return _shell_for(name, path, profiles)
-        elif choice in ("bash", "zsh", "sh", "pwsh"):
-            for directory in ("/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"):
-                path = directory + "/" + choice
+        names = (("zsh", "sh") if platform_name == "darwin" else ("bash", "sh")) if choice == "auto" else (choice,)
+        directories = ("/bin", "/usr/bin", "/usr/local/bin")
+        if platform_name == "darwin":
+            directories += ("/opt/homebrew/bin",)
+        for name in names:
+            if name not in ("bash", "zsh", "sh", "pwsh"):
+                continue
+            for directory in directories:
+                path = directory + "/" + name
                 if os.path.isfile(path) and os.access(path, os.X_OK):
-                    return _shell_for(choice, path, profiles)
+                    return _shell_for(name, path, profiles)
     if choice == "auto":
         raise OSError("No supported native shell found")
     raise OSError(f"Requested native shell is unavailable on this system: {choice}")

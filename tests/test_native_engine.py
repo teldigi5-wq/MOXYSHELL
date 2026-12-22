@@ -28,16 +28,16 @@ class NativeEngineTests(unittest.TestCase):
                 native.resolve_native_shell("win32")
 
     def test_linux_prefers_bash(self):
-        with patch("os.access", return_value=True):
+        with patch("os.path.isfile", return_value=True), patch("os.access", return_value=True):
             self.assertEqual(native.resolve_native_shell("linux").argv,
                              ("/bin/bash", "--noprofile", "--norc", "-i"))
 
     def test_linux_fallback(self):
-        with patch("os.access", side_effect=(False, True)):
+        with patch("os.path.isfile", side_effect=lambda path: path == "/bin/sh"), patch("os.access", return_value=True):
             self.assertEqual(native.resolve_native_shell("linux").argv, ("/bin/sh", "-i"))
 
     def test_macos_prefers_zsh(self):
-        with patch("os.access", return_value=True):
+        with patch("os.path.isfile", return_value=True), patch("os.access", return_value=True):
             self.assertEqual(native.resolve_native_shell("darwin").argv, ("/bin/zsh", "-f", "-i"))
 
     def test_unsupported_platform(self):

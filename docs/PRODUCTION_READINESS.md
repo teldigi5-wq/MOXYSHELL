@@ -96,8 +96,13 @@ recorded for the candidate commit.
   root remains separate with fixed executables. Thirty-two focused native/root
   tests passed in local Windows staging, including real read-only known-folder
   discovery; Windows PowerShell and CMD paths resolved, standard MSI pwsh was
-  not installed. Live selected-shell/profile behavior and hosted CI remain
-  pending. Preserve working directory, environment, signals and exit codes;
+  not installed. Owner Windows 11 at 83d4ec6: 1,234 tests discovered, 6 skipped,
+  no failures; live CMD and Windows PowerShell launch/exit verified, unavailable
+  PowerShell 7 reported correctly. PR #42 all four CI jobs passed
+  (run 51045209783). Auto shell
+  discovery follow-up checks known system paths before fallback, prefers
+  Windows PowerShell over CMD and preserves explicit choices without fallback.
+  Live profile behavior and Linux/macOS sessions remain pending. Preserve working directory, environment, signals and exit codes;
   measure performance and test terminal compatibility across operating systems.
   AI actions still require their separate approval controls.
 - M4.4–M4.7: scoped AI tools, approval-controlled

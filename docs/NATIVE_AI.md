@@ -11,8 +11,8 @@ moxyshell --native
 
 The startup banner identifies the selected shell, then hands over the
 interactive terminal. On Windows it launches system Windows PowerShell;
-on Linux it prefers Bash; on macOS it prefers Zsh. Linux and macOS have
-a POSIX sh fallback. Bash, Zsh and PowerShell are launched without the
+with system CMD as a fallback if PowerShell is unavailable. On Linux it
+prefers Bash; on macOS it prefers Zsh. Linux and macOS have a POSIX sh fallback. Bash, Zsh and PowerShell are launched without the
 usual user profile options where supported, and the shell keeps its own
 prompt, command grammar, cwd, history and environment. The shell inherits
 the caller's working directory and environment. Type `exit` to leave.
@@ -28,7 +28,7 @@ Explicit native mode refuses non-interactive input/output.
 
 | Choice | Supported installation locations |
 | --- | --- |
-| `auto` | Windows PowerShell; Linux Bash; macOS Zsh; POSIX sh fallback |
+| `auto` | Windows PowerShell then CMD; Linux Bash then sh; macOS Zsh then sh |
 | `powershell` | Windows system PowerShell |
 | `cmd` | Windows system Command Prompt |
 | `pwsh` | Windows MSI PowerShell 7 under OS-known Program Files; POSIX fixed system executable directories |
@@ -41,8 +41,9 @@ moxyshell --native --shell bash --profiles
 Choose only installed shells. Discovery uses absolute known OS paths, not cwd,
 PATH, arbitrary commands or environment-provided Windows directory paths.
 Custom ZIP, Store and other nonstandard PowerShell installations are not yet
-discovered. On POSIX the explicit names use `/bin`, `/usr/bin`, `/usr/local/bin`,
-then `/opt/homebrew/bin`; `auto` keeps its original platform fallback. An
+discovered. On POSIX both auto and explicit names use `/bin`, `/usr/bin`, `/usr/local/bin`,
+then `/opt/homebrew/bin` on macOS only. Auto tries each preferred shell across
+these locations before checking the fallback. An
 unavailable explicit shell is an error. Launch remains a direct native process
 handoff with inherited terminal and working directory.
 
