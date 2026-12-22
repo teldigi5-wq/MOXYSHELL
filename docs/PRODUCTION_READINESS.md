@@ -105,6 +105,23 @@ recorded for the candidate commit.
   Live profile behavior and Linux/macOS sessions remain pending. Preserve working directory, environment, signals and exit codes;
   measure performance and test terminal compatibility across operating systems.
   AI actions still require their separate approval controls.
+  Owner Windows on 1e7d270: 1,236 discovered, 1,230 passed, 6 skipped. PR #43
+  all four CI jobs passed (run 51046869399).
+- Integration checkpoint: PRs #43, #35, #34, #33, #32 and #31 merged only
+  after their updated head CI passed. `main` at 9e1dcda has no file
+  differences from the owner-tested 1e7d270. All four main push CI jobs
+  passed (run 51049404391), including the build, distribution integrity
+  and fresh wheel installation. An additional local Windows build of the exact
+  main candidate with installed build tools and no build isolation passed
+  wheel RECORD/source consistency (92 files), source archive consistency
+  (183 files), metadata and license validation. A fresh venv installed the
+  sdist-derived wheel offline and passed CLI smoke and clean state checks.
+  A separate disposable upgrade used the local Alpha wheel matching saved
+  SHA-256 (not fresh remote provenance verification), then installed Beta 1
+  offline: virtual file, alias and saved snapshot SHA-256 survived. A direct
+  isolated sdist install, independent security review, macOS/live profile
+  checks, performance and release acceptance remain pending. No beta tag or
+  publication.
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.
