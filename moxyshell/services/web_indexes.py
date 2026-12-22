@@ -74,6 +74,16 @@ class ManagedIndexes:
         if not names:
             raise web.WebError(_EMPTY)
         # Timestamped names give deterministic selection without trusting mtime.
+        # Identical timestamps use the filename suffix; that tie does not imply chronology.
         name = names[-1]
         result = crawl._search(scope, name, query, limit=limit)
         return f"Managed index: {ascii(str(scope.directory / name))}\n{result}"
+
+    def search_all(self, query, *, limit=5):
+        terms = crawl._query_terms(query, limit)
+        scope = self._scope(create=False)
+        names = self._names(scope)
+        if not names:
+            raise web.WebError(_EMPTY)
+        from moxyshell.services import web_fts
+        return web_fts.search(scope, names, terms, limit=limit)

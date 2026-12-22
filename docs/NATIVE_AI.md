@@ -24,6 +24,42 @@ quota in this milestone. The virtual mode's 58 commands are not injected
 into the native shell; native commands and installed programs are available.
 Explicit native mode refuses non-interactive input/output.
 
+## Root / administrator mode (unreleased)
+
+```bash
+python -m moxyshell --root
+```
+
+Use this only when you intentionally need OS administrator access. The CLI
+requires an interactive terminal and prints an elevation request, not a claim
+that administrator access has already been granted. `--root` is mutually
+exclusive with `--native`, `--virtual` and all subcommands, including AI tools.
+
+- Windows: uses the operating system's system-directory API to locate Windows
+  PowerShell rather than PATH or the SystemRoot environment variable. When the
+  caller is not elevated, the OS processes the `runas` request through UAC;
+  a separate visible elevated shell starts in the Windows system directory.
+  The original terminal waits for the shell to exit and reports its exit code;
+  cancellation returns 130. An already elevated terminal hands off directly.
+- Linux/macOS: uses the absolute OS Bash/Zsh path and a standard absolute
+  sudo path (`/usr/bin/sudo` or `/bin/sudo`). sudo requests the root user and
+  controls authentication and authorization (`-H -u root --`); it may require
+  credentials, or refuse according to local policy. If already running as
+  root, no sudo invocation is needed. The caller's terminal and cwd are used.
+- No forced password collection, escalation bypass, elevated Python relaunch,
+  arbitrary command argument, shell script, automatic AI action, or privilege
+  persistence. Normal user startup profiles are disabled in the selected
+  shells as far as their standard startup flags allow; system policy still
+  applies. `exit` closes the shell. Never run untrusted code as administrator,
+  including a user-writable MOXYSHELL checkout.
+
+Acceptance: mocked authorization/cancellation and exit-code tests, read-only
+Windows API probes, owner-approved UAC live check, sudo live check on Linux and
+macOS, and hosted Windows/Ubuntu CI. Owner Windows 11 validation on `e3cc7c2` confirmed a real elevated PowerShell
+session with an Administrator-token check returning True. Live denial and
+Linux/macOS elevation remain pending; automated tests deliberately never
+request real administrator privileges.
+
 ## Real HTTPS downloads
 
 This is a direct human-invoked CLI tool, not an AI action or virtual shell

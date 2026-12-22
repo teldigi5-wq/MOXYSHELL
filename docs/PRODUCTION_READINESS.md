@@ -70,9 +70,32 @@ recorded for the candidate commit.
     five-page index: nine samples per revision after warm-up; median
     fresh-process search 357.7 ms at 88e84d1 versus 297.7 ms candidate.
     These are local measurements, not online latency or a release gate.
-    Candidate owner validation and hosted CI remain pending.
+    Owner Windows validation at 528ee96: 1,210 discovered / 6 skipped;
+    version, Wikipedia and offline lookup passed. PR #40 CI run 51037730673
+    completed successfully.
+  - Multi-index offline search: first bounded in-memory FTS5 increment with
+    exact Python fallback and JSON source validation. Persistent acceleration
+    and performance measurements remain future work; owner and hosted CI
+    validation of this increment are pending. Owner Windows 11 at e3cc7c2
+    confirmed a live SQLite FTS5 search of one index (five pages); the full
+    suite exposed a timing-dependent test when mocked crawls shared the same
+    clock timestamp. Controlled timestamps and explicit tie coverage remove
+    the test assumption; repeat full Windows validation before merging.
 - M4.3c: multi-source AI research with source-sharing approval and citation
   validation; no automatic execution of retrieved instructions.
+- Native root/administrator mode: explicit interactive `--root` through
+  Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
+  Root shell uses fixed system executables and OS authorization. Verify actual
+  elevation and denied/cancelled sessions on each OS; automated tests mock
+  privilege-changing calls and read-only Windows probes check API availability.
+  Owner Windows 11 validation at e3cc7c2 confirmed a real Administrator
+  PowerShell token. Cancellation and Linux/macOS live checks remain pending.
+- Native-shell usability milestone: configurable choice of trusted installed
+  shells (PowerShell, pwsh, cmd, Bash and Zsh where supported), opt-in normal
+  profile loading and native default preference. Preserve real user permissions,
+  working directory, environment, terminal signals and exit codes. Test native
+  shell handoff on Windows, Linux and macOS; AI actions still require their
+  separate approval controls.
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.

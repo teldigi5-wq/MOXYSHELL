@@ -34,6 +34,21 @@ The released v0.1.0 is a virtual terminal. Current development adds an
 explicit native mode that hands control to the operating system's shell,
 plus an opt-in text-only AI gateway. Virtual mode remains the default.
 
+For authorized system administration, opt in explicitly:
+
+```bash
+python -m moxyshell --root
+```
+
+Windows requests normal UAC elevation for a separate system PowerShell window
+(starting in the Windows system directory); Linux/macOS request a root Bash/Zsh
+session using `sudo` and its configured policy. Already elevated sessions
+can hand off directly. Denial is not bypassed, no arbitrary command arguments
+are accepted, and AI tools gain no automatic privileges. This mode is
+destructive-capable; type `exit` to leave. The implementation has automated
+regression coverage. Owner Windows 11 validation on `e3cc7c2` confirmed an
+elevated PowerShell token; Linux/macOS live elevation and hosted CI are pending.
+
 **Release status:** v0.1.0 Alpha is the published release. This branch
 prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
 production-ready release. See the [development stages](#development-roadmap)
@@ -276,6 +291,8 @@ for privacy and protocol limits.
 ```bash
 python -m moxyshell web-crawl www.python.org
 python -m moxyshell search-local "Python documentation"
+# Optional: search all managed indexes
+python -m moxyshell search-local "Python documentation" --all
 ```
 
 The crawler retrieves link-discovered public HTTPS text from one selected
@@ -285,7 +302,13 @@ JSON text index. Without --output, indexes are saved under the user's
 managed filename and displays its path. For explicit paths, both old options
 remain supported. Offline search ranks keyword matches in that file without
 an API key, model, search service or network connection. It is not a global
-web search engine. The separate SearXNG integration is still optional.
+web search engine. With `--all`, validated managed indexes are searched together,
+keeping the latest retrieval timestamp per URL, with deterministic filename
+selection when timestamps tie (not a guarantee of chronological order). An
+in-memory SQLite FTS5 candidate filter
+is used when available, with an exact Python fallback. The JSON files remain
+the only persistent indexes; persistent FTS caching and speed measurements
+are still planned. The separate SearXNG integration is optional.
 Crawls require a readable robots.txt policy for the MOXYSHELL user agent and may be refused
 by sites or by the conservative policy. Content requests may follow up to three
 same-origin HTTPS redirects under a shared time budget; robots.txt redirects,
@@ -302,9 +325,20 @@ on the same five-page index measured a median fresh-process CLI lookup of
 excluded, alternating order, Windows Python 3.12, UTF-8). This is a 16.8%
 reduction for this workload; machine load, Python startup, index size and
 providers affect latency. This is not a network-search speed guarantee.
-Cross-platform CI and owner validation of this change remain pending.
+Owner Windows validation at `528ee96`: 1,210 tests discovered, 6 skipped;
+version, live Wikipedia and offline lookup passed. PR #40 CI run
+51037730673 completed successfully.
 
 ## Native mode and AI (unreleased development)
+
+Run `python -m moxyshell --native` from an interactive terminal to hand off
+to the real OS shell (Windows PowerShell, Bash on Linux, Zsh on macOS,
+with POSIX sh fallback). Commands act on real files, devices and processes
+with the current OS user permissions, inherited working directory and console
+I/O. No automatic elevation or AI authorization is granted. The current
+PowerShell/Bash/Zsh launch disables user profiles; selectable native shells
+and opt-in normal profile loading are planned improvements. Virtual mode
+remains the default.
 
 Discover available models with `moxyshell ai-models`, then use
 `moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a

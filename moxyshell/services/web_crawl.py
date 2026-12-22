@@ -296,9 +296,24 @@ def search(index, query, *, limit=5):
 
 
 def _search(scope, name, query, *, limit=5):
+    terms = _query_terms(query, limit)
+    parsed, pages, _ = _read_index(scope, name)
+    results = _rank_pages(pages, terms)
+    return ("MOXYSHELL LOCAL WEB SEARCH \u2014 unverified cached excerpts\n"
+            f"Indexed at: {parsed.isoformat()}\n" + _render_matches(results, terms, limit))
+
+
+def _query_terms(query, limit):
     query = web._query(query)
     if type(limit) is not int or not 1 <= limit <= web.MAX_RESULTS:
-        raise web.WebError("Search result limit must be 1–10")
+        raise web.WebError("Search result limit must be 1-10")
+    terms = set(re.findall(r"\w+", query.casefold()))
+    if not terms:
+        raise web.WebError("Local search requires at least one word or number")
+    return terms
+
+
+def _read_index(scope, name):
     path = scope.revalidate() / name
     try:
         identity = ai_revise._identity(path.lstat())
@@ -337,9 +352,10 @@ def _search(scope, name, query, *, limit=5):
             _url(page["url"])
     except (OSError, UnicodeError, ValueError, KeyError, TypeError, RecursionError):
         raise web.WebError("Invalid local web index") from None
-    terms = set(re.findall(r"\w+", query.casefold()))
-    if not terms:
-        raise web.WebError("Local search requires at least one word or number")
+    return parsed, pages, len(payload)
+
+
+def _rank_pages(pages, terms):
     results = []
     for page in pages:
         text = web._clean(page["text"])
@@ -362,8 +378,10 @@ def _search(scope, name, query, *, limit=5):
                 best = quality, ("…" if left else "") + window + ("…" if right < len(text) else "")
         results.append((len(coverage), min(len(matched), 20), page["url"], best[1], page["truncated"]))
     results.sort(key=lambda row: (-row[0], -row[1], row[2]))
-    return ("MOXYSHELL LOCAL WEB SEARCH — unverified cached excerpts\n"
-            f"Indexed at: {parsed.isoformat()}\n" + (
-        "\n".join(f"{ascii(url)} — {coverage}/{len(terms)} query terms{' (truncated source)' if truncated else ''}\n  "
-                  f"{safe_terminal_text(snippet, single_line=True)}"
-                  for coverage, _, url, snippet, truncated in results[:limit]) or "No matching pages."))
+    return results
+
+
+def _render_matches(results, terms, limit):
+    return ("\n".join(f"{ascii(url)} \u2014 {coverage}/{len(terms)} query terms{' (truncated source)' if truncated else ''}\n  "
+                      f"{safe_terminal_text(snippet, single_line=True)}"
+                      for coverage, _, url, snippet, truncated in results[:limit]) or "No matching pages.")
