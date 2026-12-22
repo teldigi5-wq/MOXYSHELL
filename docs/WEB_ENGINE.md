@@ -25,7 +25,9 @@ required for each run. No overwrite or index merge is performed.
   fragment or percent escapes. Discovered fragment identifiers are removed.
   The origin is not expanded to domains, aliases or subdomains.
 - Resolve and check public unicast addresses before each connection, then
-  connect to a numeric address with hostname TLS verification.
+  connect to a validated numeric address with hostname TLS verification.
+  Up to four distinct validated addresses share the TCP connection budget;
+  no redirect or retry of HTTP responses is performed.
 - Fetch robots.txt before crawling; refuse if unavailable, non-text, oversized
   or containing unsupported wildcard, encoded path or rate directives in the
   applicable group. Case-insensitive MOXYSHELL groups are combined; wildcard
@@ -38,6 +40,12 @@ required for each run. No overwrite or index merge is performed.
   pause before each content request, per-request timeout 1–30 seconds.
   Socket and transfer limits are best effort; DNS can block and there is no
   hard overall process deadline. Redirects are not followed.
+- Partial crawls report failed page URLs and bounded transport/extraction error
+  reasons without discarding successfully retrieved pages.
+- HTML excerpts exclude common semantic navigation, header, footer, aside and
+  form regions and recover from some malformed hidden nesting; link discovery
+  remains separate. This heuristic may omit useful text in those regions and
+  cannot identify all site-specific boilerplate.
 - UTF-8/ASCII text and HTML only, 512 KiB per response, 6000 characters per
   excerpt. No JavaScript rendering, file downloads, form submissions, cookie
   sessions or authentication. Anchor rel=nofollow is respected; full page
