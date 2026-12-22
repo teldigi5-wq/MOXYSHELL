@@ -3,7 +3,52 @@
 The public v0.1.0 release is an alpha virtual terminal, not an operating
 system shell or a security sandbox for arbitrary code. This roadmap defines
 the work needed before describing a later release as stable for its intended
-scope: educational and offline virtual-shell productivity.
+scope: educational and offline virtual-shell productivity plus explicit
+native shell handoff and approval-controlled AI assistance.
+
+## Milestones and acceptance
+
+| Stage | Status | Exit evidence |
+| --- | --- | --- |
+| M1 — Alpha | Published | v0.1.0 historical six-job CI and installed wheel |
+| M2 — Post-alpha features | Integrated | PR #30, main commit e44a6f8, four-job CI run 50967536995; local Windows 1094 passed / 6 skipped |
+| M3 — Hardening | Integrated baseline | Regression coverage for resource, display, numerical and state boundaries; residual risks remain |
+| M4 — Beta 1 | In preparation | Candidate CI, artifact and upgrade checks, independent security review, measured reliability and documented support limits |
+| M5 — Release candidate | Planned | Beta feedback triaged, high-severity blockers resolved, compatibility and recovery evidence, reproducible release process |
+| M6 — Stable | Planned | Reviewed support/compatibility policy, platform-specific acceptance, signed or otherwise authenticated release evidence and owner approval |
+
+Do not infer completion percentages or production readiness from the number
+of tests. Mark a gate complete only when the corresponding evidence is
+recorded for the candidate commit.
+
+### Beta release evidence
+
+| Gate | Required acceptance |
+| --- | --- |
+| Packaging | Single version 0.2.0b1, correct metadata, zero runtime dependencies, verified wheel and sdist |
+| CI | All four automatic jobs green for the same candidate commit; clean wheel install and installed regression suite |
+| Upgrade | Install actual published alpha wheel in a disposable environment, create/save sample state, upgrade from verified beta wheel with no dependency downloads, load state and confirm original files and aliases survive; test clean installation separately |
+| Security | Independent review of endpoint handling, prompt/data boundaries, terminal escape handling, filesystem and state races, resource limits and build dependencies; document or resolve findings before release |
+| Reliability | Test normal exit, Ctrl+C, nonzero exit and native shell handoff across supported OSes; record repeated offline startup, interactive idle, and sustained workloads separately, with CPU/RAM and machine details |
+| Compatibility | macOS opt-in matrix before claiming current macOS support; other untested configurations explicitly identified |
+| Publication | Review notes, hashes and exact commit; owner approval before creating tags or publishing any artifact |
+
+### Upgrade verification procedure (pending)
+
+Use a disposable virtual environment and isolated temporary home, not a
+real user's workspace. Obtain the published alpha wheel from
+[its release](https://github.com/teldigi5-wq/MOXYSHELL/releases/tag/v0.1.0)
+and compare its SHA-256 against the published checksum. Build the candidate
+from a clean checkout and run `python -m moxyshell verify-dist --directory dist --source .`.
+Install the alpha wheel locally, create a virtual text file and alias, and
+save using the shell. Record the state file hash. Upgrade using
+`python -m pip install --no-index --no-deps --upgrade PATH_TO_BETA_WHEEL`.
+Confirm `moxyshell --version` prints 0.2.0b1, load the saved state, verify
+the contents and alias, and confirm loading did not alter the persisted
+snapshot. Re-save and reload in the beta if appropriate. Preserve evidence
+of the commands, results and exact artifact hashes. The release's original
+wheel must be used for this gate, not a newer development build wearing the
+0.1.0 version.
 
 ## Release gates
 
@@ -37,8 +82,8 @@ default Windows/Ubuntu matrix and perform clean wheel installation.
 macOS CI is temporarily opt-in because hosted runner jobs could not acquire
 runners. Treat macOS validation as deferred for current changes; before
 claiming macOS compatibility for a new release, run the full six-job matrix
-on the candidate with manual workflow dispatch and include_macos enabled. The current changes do not update the package
-version or publish a new release.
+on the candidate with manual workflow dispatch and include_macos enabled. Beta preparation changes the development package version only; it does not
+create a tag or publish a new release.
 
 For privacy, set `MOXYSHELL_HIDE_HOST_INFO=1` before launch to suppress
 startup host diagnostics. These values are read locally for the banner,
@@ -177,18 +222,20 @@ The CLI `--version`, fresh virtual session, initial virtual version file,
 offline AI context and HTTP User-Agent use the declaration. The verifier
 reads the literal from the selected source without importing that source,
 checks the dynamic setuptools configuration and compares both archives and
-metadata against it. Currently the verifier requires canonical
-MAJOR.MINOR.PATCH versions, not prerelease or local version suffixes. The
+metadata against it. The verifier accepts a restricted canonical
+MAJOR.MINOR.PATCH format and optional a, b or rc suffix with a
+nonnegative integer (for example 0.2.0b1). Noncanonical spellings,
+local versions, development and post-release suffixes remain rejected. The
 installed-wheel check compares its metadata and CLI to the checkout.
 Restored virtual files are user data and are not automatically rewritten
 during upgrades. Existing version-1 snapshot schema and internal service
 versions are separate from the package version.
 
-The development branch still declares 0.1.0. This is not permission to
-replace the existing public v0.1.0 artifacts. Only change the declaration
-for an explicitly approved new release, rebuild into an empty distribution
-directory, verify, test clean installation and then tag the exact verified
-commit. Review release notes, public release links and README badges separately.
+The beta preparation branch declares 0.2.0b1. The existing public
+v0.1.0 artifacts remain unchanged. Build into an empty distribution
+directory, verify, test clean installation and upgrades, and obtain explicit
+owner approval before tagging the exact verified commit or publishing.
+Review release notes, public release links and README badges separately.
 
 
 ## Temporary CI runner policy

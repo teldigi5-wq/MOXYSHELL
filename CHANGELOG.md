@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0b1 - Beta 1 (unreleased)
+
+### Added
+
+- Host OS, architecture, runtime and CPU diagnostics; opt-in native shell handoff.
+- AI profiles, model discovery, bounded interactive chat and compatible streaming.
+- Local OpenAI-compatible endpoints (including Ollama), OpenAI, OpenRouter, Groq, Gemini and Anthropic adapters.
+- Command previews, approval-controlled read-only actions, optional local audit and constrained new text-file creation/revision.
+- Offline diagnostics, benchmark and distribution integrity verifier.
+
+### Hardened
+
+- Virtual input, history, file storage, resource and numeric evaluation limits.
+- Snapshot parsing and best-effort file boundary protections; display control escaping.
+- Single-source versioning with canonical prerelease support; package metadata and archive consistency checks.
+
+### Release status
+
+- Post-alpha integration CI passed on Windows and Ubuntu (Python 3.11/3.12).
+- macOS remains temporarily opt-in; current verification pending.
+- Beta candidate CI, original-release upgrade verification, independent security review and extended reliability checks remain release gates.
+- No release or tag has been created for this version.
+
 ## 0.1.0 - Initial release candidate
 
 ### Added

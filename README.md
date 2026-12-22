@@ -11,7 +11,8 @@ A cross-platform terminal project with an offline virtual shell, opt-in native s
 [![MOXYSHELL CI](https://github.com/teldigi5-wq/MOXYSHELL/actions/workflows/ci.yml/badge.svg)](https://github.com/teldigi5-wq/MOXYSHELL/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-0.1.0-FF8D42)
+[![Public release](https://img.shields.io/badge/release-v0.1.0%20alpha-FF8D42)](https://github.com/teldigi5-wq/MOXYSHELL/releases/tag/v0.1.0)
+![Development target](https://img.shields.io/badge/development-0.2.0b1-blue)
 ![Commands](https://img.shields.io/badge/commands-58-FF8D42)
 ![Dependencies](https://img.shields.io/badge/runtime_dependencies-zero-success)
 ![Mode](https://img.shields.io/badge/modes-virtual%20%7C%20native-success)
@@ -32,6 +33,11 @@ an interactive terminal interface in one environment.
 The released v0.1.0 is a virtual terminal. Current development adds an
 explicit native mode that hands control to the operating system's shell,
 plus an opt-in text-only AI gateway. Virtual mode remains the default.
+
+**Release status:** v0.1.0 Alpha is the published release. This branch
+prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
+production-ready release. See the [development stages](#development-roadmap)
+and [release gates](docs/PRODUCTION_READINESS.md).
 
 ## Features
 
@@ -143,8 +149,16 @@ python -m pip install .
 
 ### Install a locally built wheel
 
+Use a clean build directory (no older wheel or source archive). Install
+the build tool first with `python -m pip install build`. This installs
+an unpublished development build; the [published alpha](https://github.com/teldigi5-wq/MOXYSHELL/releases/tag/v0.1.0)
+remains available separately.
+
 ```bash
-python -m pip install dist/moxyshell-0.1.0-py3-none-any.whl
+# Build and verify this development checkout before installing.
+python -m build
+python -m moxyshell verify-dist --directory dist --source .
+python -m pip install dist/moxyshell-0.2.0b1-py3-none-any.whl
 python -m moxyshell --version
 ```
 
@@ -366,14 +380,18 @@ Run the complete regression suite:
 python -m unittest discover -s tests -v
 ```
 
-Latest local Windows validation:
+Post-alpha integration baseline (commit [e44a6f8](https://github.com/teldigi5-wq/MOXYSHELL/commit/e44a6f8170f0519caa6bc9b417a495e259b61af8), before beta preparation):
 
-| Metric | Result |
+| Metric | Windows local |
 | --- | ---: |
-| Tests discovered | 721 |
-| Passed | 716 |
-| Platform-specific skips | 5 |
-| Failures | 0 |
+| Tests discovered | 1100 |
+| Passed | 1094 |
+| Skipped | 6 |
+| Failures or errors | 0 |
+
+All four automatic CI jobs also passed in [integration main CI](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50967536995).
+These are historical baseline results; new beta changes require their own
+source, package and platform verification.
 
 ## Continuous Integration
 
@@ -388,14 +406,14 @@ GitHub Actions uses the following CI policy:
 Automatic CI runs on pull requests and pushes to main, rather than on
 every feature-branch push as well as its pull request. To run all six jobs,
 use the workflow's manual Run workflow option with include_macos enabled
-after this configuration reaches the default branch. Current macOS
-validation is deferred, not counted as passing.
+on the candidate branch. Current macOS validation is deferred, not
+counted as passing.
 
 Historically, all six jobs passed in [CI run #2](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/50757217470).
 
 Each job validates Python syntax, runs the source test suite,
-builds Python distributions, installs the wheel in an isolated
-environment and repeats the complete regression suite.
+builds and verifies Python distributions against source, installs the wheel
+in an isolated environment and repeats the complete regression suite.
 
 ## Documentation
 
@@ -438,23 +456,31 @@ for limits and remaining hardening work.
 
 ## Development Roadmap
 
-- [x] Virtual filesystem
-- [x] Simulated download engine
-- [x] MoxyAI assistant
-- [x] MozKit workspace provisioning
-- [x] Geometric fox branding
-- [x] Terminal themes
-- [x] Command aliases
-- [x] Autocomplete and history navigation
-- [x] Scientific calculator
-- [x] Cross-platform keyboard implementation
-- [x] GitHub Actions configuration
-- [x] Historical cross-platform CI verification (v0.1.0)
-- [ ] Revalidate macOS on the next release candidate
-- [x] Installable Python package
-- [x] Independent Windows wheel installation
-- [x] Automated package installation CI
-- [x] Public v0.1.0 alpha release
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| M1: v0.1.0 Alpha | 58 virtual commands, MoxyAI, MozKit, calculator, themes, persistence and packaging | Published |
+| M2: Post-alpha integration | Host diagnostics, native shell, AI profiles and chat, local/cloud providers, approval-controlled actions, audits and text files | Integrated into main |
+| M3: Reliability hardening | Bounded input and storage, safe display, calculator and state-file protections, version and distribution consistency | Integrated; further review pending |
+| M4: v0.2.0 Beta 1 | Prerelease versioning, package verification, upgrade testing, security review and compatibility checks | In preparation; not published |
+| M5: Release candidate | Resolve beta feedback, run performance and recovery checks, final security and platform review | Planned |
+| M6: v1.0.0 Stable | Defined supported platforms, compatibility/support policy, reviewed release and verified artifacts | Planned; no date or production guarantee |
+
+### Beta 1 acceptance checklist
+
+- [x] Integrated Windows/Ubuntu baseline passed (Python 3.11 and 3.12).
+- [x] Prepare a canonical beta version and prerelease integrity tests.
+- [ ] Pass candidate CI and clean wheel/source distribution installation.
+- [ ] Verify upgrade from the actual published v0.1.0 wheel with existing state.
+- [ ] Complete independent security review and resolve release-blocking findings.
+- [ ] Measure native shell behavior, interactive CPU/RAM and sustained workloads.
+- [ ] Run macOS verification; until then, do not claim current macOS validation.
+- [ ] Review known limitations, compatibility and release notes.
+- [ ] Obtain explicit owner approval before tagging or publishing.
+
+See the [detailed production-readiness roadmap](docs/PRODUCTION_READINESS.md)
+for evidence requirements and the [security policy](docs/SECURITY.md) for
+trust boundaries. Completion of a feature is not equivalent to a stability
+or security certification.
 
 ## License
 
