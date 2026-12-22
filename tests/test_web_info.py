@@ -9,11 +9,11 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs
 
 from moxyshell import cli
-from moxyshell.services import ai_gateway as g, web_info as w
+from moxyshell.services import ai_gateway as g, web_info as w, web_crawl as c
 
 URL = "https://example.test/article?token=redacted"
 OPTIONS = dict(base_url="http://127.0.0.1:11434/v1", api_key_env=None, timeout=30, max_tokens=2048)
@@ -90,6 +90,53 @@ class WebTests(unittest.TestCase):
                 factory.return_value.getresponse.return_value = response
                 with self.assertRaises(w.WebError):
                     w.read_page(URL)
+
+    def test_redirect_report_is_opt_in_and_never_opens_location(self):
+        for status in (301, 302, 303, 307, 308):
+            with self.subTest(status=status), patch.object(w.http.client, "HTTPSConnection") as factory:
+                conn = factory.return_value
+                conn.getresponse.return_value = Response(status=status, extra=[("Location", "/next")])
+                with self.assertRaises(w.WebRedirect) as caught:
+                    w._request("https", "example.test", 443, "/", accept="text/plain",
+                               timeout=5, report_redirect=True)
+                self.assertEqual(caught.exception.location, "/next")
+                factory.assert_called_once()
+                conn.request.assert_called_once()
+                conn.close.assert_called_once()
+        with patch.object(w.http.client, "HTTPSConnection") as factory:
+            factory.return_value.getresponse.return_value = Response(status=301, extra=[("Location", "/next")])
+            with self.assertRaisesRegex(w.WebError, "redirects are not followed") as caught:
+                w.read_page(URL)
+            self.assertNotIsInstance(caught.exception, w.WebRedirect)
+
+    def test_crawler_redirect_transport_preserves_pinned_connector(self):
+        responses = [Response(b"User-agent: *\nDisallow: /private\n"),
+                     Response(status=301, extra=[("Location", "/docs/")]),
+                     Response(b"Python documentation")]
+        with patch.object(w.http.client, "HTTPSConnection") as factory, patch.object(c.time, "sleep"):
+            connections = [Mock() for _ in responses]
+            for conn, response in zip(connections, responses):
+                conn.getresponse.return_value = response
+            factory.side_effect = connections
+            data, counts = c.crawl("https://example.test", max_pages=1)
+        self.assertEqual(counts, (1, 0, 0))
+        self.assertEqual(data["pages"][0]["url"], "https://example.test/docs/")
+        self.assertEqual([conn.request.call_args.args for conn in connections],
+                         [("GET", "/robots.txt"), ("GET", "/"), ("GET", "/docs/")])
+        for conn in connections:
+            self.assertIs(conn._create_connection, c._public_connect)
+            conn.close.assert_called_once()
+
+    def test_reject_invalid_or_ambiguous_redirect_headers(self):
+        for headers in ([], [("Location", "")], [("Location", "/one"), ("Location", "/two")],
+                        [("Location", "/bad path")], [("Location", "/" + "x" * 4096)]):
+            with self.subTest(headers=len(headers)), patch.object(w.http.client, "HTTPSConnection") as factory:
+                factory.return_value.getresponse.return_value = Response(status=301, extra=headers)
+                with self.assertRaisesRegex(w.WebError, "invalid redirect Location"):
+                    w._request("https", "example.test", 443, "/", accept="text/plain",
+                               timeout=5, report_redirect=True)
+                factory.return_value.request.assert_called_once()
+                factory.return_value.close.assert_called_once()
 
     def test_incomplete_body(self):
         response = Response(length=False, extra=[("Content-Length", "10")])

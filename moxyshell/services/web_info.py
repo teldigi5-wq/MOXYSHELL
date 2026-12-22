@@ -26,6 +26,20 @@ class WebError(gateway.AIError):
     pass
 
 
+class WebRedirect(WebError):
+    """Internal redirect signal; the caller must validate the destination."""
+
+    def __init__(self, status, location):
+        super().__init__(f"Web endpoint returned HTTP {status}")
+        self.location = location
+
+
+def _valid_location(location):
+    return (isinstance(location, str) and 1 <= len(location) <= 4096
+            and all(33 <= ord(char) <= 126 for char in location)
+            and "\\" not in location)
+
+
 @dataclass(frozen=True)
 class Page:
     url: str
@@ -68,7 +82,8 @@ def _search_target(endpoint):
         raise WebError("Search endpoint must be an HTTPS origin or literal loopback HTTP origin") from None
 
 
-def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=None, user_agent=None):
+def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=None,
+             user_agent=None, report_redirect=False):
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 1 <= timeout <= 120:
         raise WebError("Web timeout must be 1–120 seconds")
     conn = None
@@ -83,6 +98,14 @@ def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         conn.request("POST" if body is not None else "GET", target, body=body, headers=headers)
         with conn.getresponse() as response:
+            if report_redirect and scheme == "https" and body is None and response.status in (301, 302, 303, 307, 308):
+                if time.monotonic() - start >= timeout:
+                    raise WebError("Web transfer time budget exceeded")
+                locations = response.headers.get_all("Location", [])
+                if len(locations) != 1 or not _valid_location(locations[0]):
+                    raise WebError("Missing, ambiguous or invalid redirect Location")
+                # Never contact a destination here; the crawler owns policy.
+                raise WebRedirect(response.status, locations[0])
             if response.status != 200:
                 raise WebError(f"Web endpoint returned HTTP {response.status}; redirects are not followed")
             header = response.headers

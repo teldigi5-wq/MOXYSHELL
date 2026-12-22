@@ -27,7 +27,14 @@ required for each run. No overwrite or index merge is performed.
 - Resolve and check public unicast addresses before each connection, then
   connect to a validated numeric address with hostname TLS verification.
   Up to four distinct validated addresses share the TCP connection budget;
-  no redirect or retry of HTTP responses is performed.
+  no automatic retry of HTTP responses is performed.
+- Content GETs may follow up to three redirects (301, 302, 303, 307, 308) on
+  the exact selected HTTPS origin with the same conservative path policy.
+  Each hop is independently robots-checked, public-IP validated, TLS verified
+  and delayed by one second. All hops share the page timeout budget (best
+  effort), final URLs identify indexed pages and resolve relative links.
+  Malformed, cross-origin, looped, blocked or over-budget redirects are refused.
+  Robots.txt, direct web-read and search requests still refuse redirects.
 - Fetch robots.txt before crawling; refuse if unavailable, non-text, oversized
   or containing unsupported wildcard, encoded path or rate directives in the
   applicable group. Case-insensitive MOXYSHELL groups are combined; wildcard
@@ -39,7 +46,9 @@ required for each run. No overwrite or index merge is performed.
 - At most 20 attempted content pages, depth 0–2, 200 seen links, one-second
   pause before each content request, per-request timeout 1–30 seconds.
   Socket and transfer limits are best effort; DNS can block and there is no
-  hard overall process deadline. Redirects are not followed.
+  hard overall process deadline. Redirect hops do not consume additional attempted
+  page slots; at most 80 content requests plus robots.txt. Duplicate final URLs
+  are indexed once; a refused redirect is a failed page, not a blocked queue entry.
 - Partial crawls report failed page URLs and bounded transport/extraction error
   reasons without discarding successfully retrieved pages.
 - HTML excerpts exclude common semantic navigation, header, footer, aside and
