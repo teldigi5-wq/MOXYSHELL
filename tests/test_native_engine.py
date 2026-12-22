@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from moxyshell import cli
-from moxyshell.services import native
+from moxyshell.services import native, windows_elevation
 
 
 class NativeEngineTests(unittest.TestCase):
@@ -18,12 +18,12 @@ class NativeEngineTests(unittest.TestCase):
             path = Path(tmp) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
             path.parent.mkdir(parents=True)
             path.touch()
-            with patch.dict(os.environ, {"SystemRoot": tmp}):
+            with patch.object(windows_elevation, "system_directory", return_value=str(Path(tmp) / "System32")), patch.dict(os.environ, {"SystemRoot": "untrusted"}):
                 shell = native.resolve_native_shell("win32")
             self.assertEqual(shell.argv, (str(path), "-NoLogo", "-NoProfile"))
 
     def test_windows_rejects_relative_system_root(self):
-        with patch.dict(os.environ, {"SystemRoot": "relative"}):
+        with patch.object(windows_elevation, "system_directory", return_value="relative"):
             with self.assertRaises(OSError):
                 native.resolve_native_shell("win32")
 
@@ -60,7 +60,7 @@ class NativeEngineTests(unittest.TestCase):
         popen.assert_called_once_with(shell.argv, shell=False)
 
     def test_default_mode_still_virtual(self):
-        with patch("moxyshell.core.shell.MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
+        with patch.dict(os.environ, {"MOXYSHELL_DEFAULT_MODE": "virtual"}), patch("moxyshell.core.shell.MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
             self.assertEqual(cli.main([]), 0)
             virtual.return_value.run.assert_called_once()
             launch.assert_not_called()

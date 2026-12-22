@@ -47,7 +47,7 @@ can hand off directly. Denial is not bypassed, no arbitrary command arguments
 are accepted, and AI tools gain no automatic privileges. This mode is
 destructive-capable; type `exit` to leave. The implementation has automated
 regression coverage. Owner Windows 11 validation on `e3cc7c2` confirmed an
-elevated PowerShell token; Linux/macOS live elevation and hosted CI are pending.
+elevated PowerShell token; Linux/macOS live elevation remains pending; all four PR #41 CI jobs passed.
 
 **Release status:** v0.1.0 Alpha is the published release. This branch
 prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
@@ -64,6 +64,8 @@ production-readiness claim. See the [full release gates](docs/PRODUCTION_READINE
 | Web extraction and recovery | [PR #37](https://github.com/teldigi5-wq/MOXYSHELL/pull/37): Windows 1,186 tests discovered (6 skipped), four hosted CI jobs passed; navigation noise reduced and crawl failure reasons reported |
 | Secure same-origin redirects | [PR #38](https://github.com/teldigi5-wq/MOXYSHELL/pull/38): Windows 1,196 tests discovered (6 skipped), four hosted CI jobs passed, five Python.org pages indexed with zero failures |
 | Simplified search experience | [PR #39](https://github.com/teldigi5-wq/MOXYSHELL/pull/39): Windows 1,207 tests discovered (6 skipped), four hosted CI jobs passed, default Wikipedia, managed crawl and offline search verified |
+| Lean CLI startup | [PR #40](https://github.com/teldigi5-wq/MOXYSHELL/pull/40): Windows 1,210 tests discovered (6 skipped), all four CI jobs passed |
+| Offline FTS5 and native root mode | [PR #41](https://github.com/teldigi5-wq/MOXYSHELL/pull/41): Windows 1,225 tests discovered (6 skipped), all four CI jobs passed, live offline search and Administrator token verified |
 
 ## Features
 
@@ -335,10 +337,34 @@ Run `python -m moxyshell --native` from an interactive terminal to hand off
 to the real OS shell (Windows PowerShell, Bash on Linux, Zsh on macOS,
 with POSIX sh fallback). Commands act on real files, devices and processes
 with the current OS user permissions, inherited working directory and console
-I/O. No automatic elevation or AI authorization is granted. The current
-PowerShell/Bash/Zsh launch disables user profiles; selectable native shells
-and opt-in normal profile loading are planned improvements. Virtual mode
-remains the default.
+I/O. No automatic elevation or AI authorization is granted. Virtual mode
+remains the default unless the user explicitly configures native mode.
+
+```powershell
+python -m moxyshell --native --shell cmd
+python -m moxyshell --native --shell pwsh --profiles
+```
+
+`--shell` chooses an installed shell by name; the platform default is `auto`.
+Windows supports Windows PowerShell, CMD and PowerShell 7 in standard MSI
+locations; Linux/macOS support Bash, Zsh, sh and PowerShell 7 in known system
+locations if installed. Explicit unavailable selections fail instead of falling
+back. `--profiles` allows normal startup settings (including CMD AutoRun),
+subject to the shell's execution policies. It is off by default where the
+shell supports suppression. Use only trusted startup scripts.
+
+Optional current-session defaults in PowerShell:
+
+```powershell
+$env:MOXYSHELL_DEFAULT_MODE = "native"
+$env:MOXYSHELL_NATIVE_SHELL = "powershell"
+python -m moxyshell
+```
+
+`--virtual` overrides the mode preference; `--shell` overrides the native
+shell preference. Remove those environment variables to restore defaults.
+Neither preference affects subcommands or grants root access. Selectable shell
+launch and profile behavior still require live owner/hosted CI validation.
 
 Discover available models with `moxyshell ai-models`, then use
 `moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a

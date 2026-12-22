@@ -24,6 +24,45 @@ quota in this milestone. The virtual mode's 58 commands are not injected
 into the native shell; native commands and installed programs are available.
 Explicit native mode refuses non-interactive input/output.
 
+### Select your native shell
+
+| Choice | Supported installation locations |
+| --- | --- |
+| `auto` | Windows PowerShell; Linux Bash; macOS Zsh; POSIX sh fallback |
+| `powershell` | Windows system PowerShell |
+| `cmd` | Windows system Command Prompt |
+| `pwsh` | Windows MSI PowerShell 7 under OS-known Program Files; POSIX fixed system executable directories |
+| `bash`, `zsh`, `sh` | Linux/macOS fixed system executable directories |
+
+```bash
+moxyshell --native --shell bash --profiles
+```
+
+Choose only installed shells. Discovery uses absolute known OS paths, not cwd,
+PATH, arbitrary commands or environment-provided Windows directory paths.
+Custom ZIP, Store and other nonstandard PowerShell installations are not yet
+discovered. On POSIX the explicit names use `/bin`, `/usr/bin`, `/usr/local/bin`,
+then `/opt/homebrew/bin`; `auto` keeps its original platform fallback. An
+unavailable explicit shell is an error. Launch remains a direct native process
+handoff with inherited terminal and working directory.
+
+`--profiles` intentionally permits ordinary interactive startup scripts and
+CMD AutoRun. It does not modify execution policy or request elevation. Default
+options suppress PowerShell/Bash/Zsh profiles and CMD AutoRun where supported;
+POSIX sh implementations may still read ENV and system shell settings may apply.
+Only enable profiles from trusted configuration; this is not a sandbox.
+
+You can set `MOXYSHELL_DEFAULT_MODE=native` in your own terminal environment to
+make the no-argument launch native, or `virtual` to keep the default. Set
+`MOXYSHELL_NATIVE_SHELL` to one of the listed choices for the default native
+shell. Explicit mode and shell flags override these values, and subcommands
+are independent. Profiles require the explicit `--profiles` flag. No automatic
+persistent settings changes, arbitrary startup commands or elevation options
+are accepted. `--root` rejects `--shell` and `--profiles` and retains its
+fixed OS-authorized behavior. The AI command-suggestion target detection is
+unchanged and does not automatically follow this native selection preference.
+
+
 ## Root / administrator mode (unreleased)
 
 ```bash
