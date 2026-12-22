@@ -265,14 +265,15 @@ python -m moxyshell search-local "Python documentation" --index python-index.jso
 ```
 
 The crawler retrieves link-discovered public HTTPS text from one selected
-origin (up to 20 requests for pages, depth 0–2) and writes a new, bounded
+origin (up to 20 attempted pages, depth 0–2) and writes a new, bounded
 JSON text index. Offline search ranks keyword matches in that file without
 an API key, model, search service or network connection. It is not a global
 web search engine. The separate SearXNG integration is still optional.
 Crawls require a readable robots.txt policy for the MOXYSHELL user agent and may be refused
-by sites or by the conservative policy; no redirects, scripts, cookies,
-query URLs, cross-origin crawling or automatic AI sharing. Indexes contain
-untrusted source excerpts and URLs; use a trusted local output directory.
+by sites or by the conservative policy. Content requests may follow up to three
+same-origin HTTPS redirects under a shared time budget; robots.txt redirects,
+scripts, cookies, query URLs, cross-origin crawling and automatic AI sharing
+remain unsupported. Indexes contain untrusted source excerpts and URLs; use a trusted local output directory.
 See [native web engine](docs/WEB_ENGINE.md) for actual limits and future plans.
 
 ## Native mode and AI (unreleased development)

@@ -18,6 +18,7 @@ MAX_PAGES = 20
 MAX_LINKS = 200
 MAX_INDEX = 2 * 1024 * 1024
 MAX_CONNECT_ATTEMPTS = 4
+MAX_REDIRECTS = 3
 
 
 def _public_connect(address, timeout, source_address=None):
@@ -66,10 +67,58 @@ def _url(url):
     return urlunsplit(("https", parts.netloc.lower(), parts.path or "/", "", ""))
 
 
-def _get(url, timeout, accept):
+def _get(url, timeout, accept, *, report_redirect=False):
     host, port, target = web._https(url)
     return web._request("https", host, port, target, timeout=timeout,
-                        accept=accept, connect=_public_connect)
+                        accept=accept, connect=_public_connect, report_redirect=report_redirect)
+
+
+def _redirect_target(current, location, origin):
+    # Reject ambiguous references before urljoin can normalize them.
+    if (not web._valid_location(location) or location.startswith("//")
+            or any(char in location for char in "?#%")):
+        raise web.WebError("Unsupported crawler redirect Location")
+    try:
+        reference = urlsplit(location)
+        if reference.scheme and (reference.scheme != "https" or not reference.netloc):
+            raise ValueError
+        if any(part in (".", "..") for part in reference.path.split("/")):
+            raise ValueError
+        target = _url(urljoin(current, location))
+    except (ValueError, web.WebError):
+        raise web.WebError("Unsupported crawler redirect destination") from None
+    if "https://" + urlsplit(target).netloc != origin:
+        raise web.WebError("Crawler redirect outside the selected HTTPS origin refused")
+    return target
+
+
+def _fetch_page(url, origin, allowed, timeout):
+    deadline = time.monotonic() + timeout
+    current = url
+    visited = {current}
+    remaining = timeout
+    for hop in range(MAX_REDIRECTS + 1):
+        try:
+            media, raw = _get(current, remaining, "text/html, text/plain", report_redirect=True)
+            return current, media, raw
+        except web.WebRedirect as redirect:
+            if hop == MAX_REDIRECTS:
+                raise web.WebError("Crawler redirect hop limit exceeded") from None
+            target = _redirect_target(current, redirect.location, origin)
+            if target in visited:
+                raise web.WebError("Crawler redirect loop refused") from None
+            if not allowed(target):
+                raise web.WebError("Crawler redirect destination disallowed by robots.txt") from None
+            if deadline - time.monotonic() < 2:
+                raise web.WebError("Crawler redirect time budget exceeded") from None
+            # Keep the per-request crawl delay, including redirected requests.
+            time.sleep(1)
+            remaining = deadline - time.monotonic()
+            if remaining < 1:
+                raise web.WebError("Crawler redirect time budget exceeded") from None
+            visited.add(target)
+            current = target
+    raise web.WebError("Crawler redirect hop limit exceeded")
 
 
 def _robots(origin, timeout):
@@ -145,16 +194,19 @@ def crawl(seed, *, max_pages=5, depth=1, timeout=15, diagnostics=None):
     queue = deque([(seed, 0)])
     seen = {seed}
     pages = []
+    indexed = set()
     attempted = failed = blocked = 0
     while queue and attempted < max_pages:
         url, level = queue.popleft()
+        if url in indexed:
+            continue
         if not allowed(url):
             blocked += 1
             continue
         attempted += 1
         time.sleep(1)
         try:
-            media, raw = _get(url, timeout, "text/html, text/plain")
+            final_url, media, raw = _fetch_page(url, origin, allowed, timeout)
             content, truncated = web._extract(media, raw)
         except web.WebError as error:
             if url == seed:
@@ -163,7 +215,10 @@ def crawl(seed, *, max_pages=5, depth=1, timeout=15, diagnostics=None):
             if diagnostics is not None:
                 diagnostics.append((url, str(error)))
             continue
-        pages.append({"url": url, "text": content, "truncated": truncated})
+        if final_url in indexed:
+            continue
+        indexed.add(final_url)
+        pages.append({"url": final_url, "text": content, "truncated": truncated})
         if level < depth and media == "text/html":
             parser = _Links()
             parser.feed(raw)
@@ -172,10 +227,10 @@ def crawl(seed, *, max_pages=5, depth=1, timeout=15, diagnostics=None):
                 if len(seen) >= MAX_LINKS:
                     break
                 try:
-                    candidate = _url(urljoin(url, href.split("#", 1)[0]))
+                    candidate = _url(urljoin(final_url, href.split("#", 1)[0]))
                 except (web.WebError, ValueError):
                     continue
-                if urlsplit(candidate).netloc != urlsplit(seed).netloc or candidate in seen:
+                if urlsplit(candidate).netloc != urlsplit(seed).netloc or candidate in seen or candidate in indexed:
                     continue
                 seen.add(candidate)
                 queue.append((candidate, level + 1))

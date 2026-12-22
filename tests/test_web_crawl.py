@@ -128,6 +128,78 @@ class CrawlTests(unittest.TestCase):
         self.assertEqual(data["pages"][0]["text"], "Python")
         self.assertEqual(data["pages"][1]["url"], ROOT + "/docs")
 
+    def test_redirect_uses_final_source_and_relative_links(self):
+        html = '<main>Python docs <a href="guide">Guide</a></main>'
+        with patch.object(c, "_get", side_effect=[ROBOTS, w.WebRedirect(301, "/docs/"),
+                          ("text/html", html), ("text/plain", "Python documentation")]) as get, \
+                patch.object(c.time, "sleep") as pause:
+            data, counts = c.crawl(ROOT)
+        self.assertEqual(counts, (2, 0, 0))
+        self.assertEqual([p["url"] for p in data["pages"]], [ROOT+"/docs/", ROOT+"/docs/guide"])
+        self.assertEqual([call.args[0] for call in get.call_args_list],
+                         [ROOT+"/robots.txt", ROOT+"/", ROOT+"/docs/", ROOT+"/docs/guide"])
+        self.assertEqual(pause.call_count, 3)
+        self.assertFalse(get.call_args_list[0].kwargs.get("report_redirect", False))
+        self.assertTrue(all(call.kwargs["report_redirect"] for call in get.call_args_list[1:]))
+
+    def test_redirect_refuses_unsafe_or_disallowed_destinations_without_request(self):
+        targets = ("http://example.test/next", "https://other.test/next", "//example.test/next",
+                   "https://example.test:8443/next", "https://user@example.test/next",
+                   "https://127.0.0.1/", "/private", "/a/../next", "/%2e/next", "/next?q=x",
+                   "/next#fragment", "/bad\\path", "/bad path", "https:next", "/bad\x1b")
+        for location in targets:
+            with self.subTest(location=location), patch.object(c, "_get", side_effect=[
+                    ROBOTS, w.WebRedirect(301, location)]) as get, patch.object(c.time, "sleep"):
+                with self.assertRaises(w.WebError):
+                    c.crawl(ROOT)
+                self.assertEqual(get.call_count, 2)
+
+    def test_redirect_loop_and_hop_limit(self):
+        cases = (([w.WebRedirect(301, "/one"), w.WebRedirect(302, "/")], "loop", 3),
+                 ([w.WebRedirect(302, f"/hop{i}") for i in range(c.MAX_REDIRECTS + 1)],
+                  "hop limit", c.MAX_REDIRECTS + 2))
+        for redirects, message, count in cases:
+            with self.subTest(message=message), patch.object(c, "_get", side_effect=[ROBOTS] + redirects) as get, \
+                    patch.object(c.time, "sleep"):
+                with self.assertRaisesRegex(w.WebError, message):
+                    c.crawl(ROOT)
+                self.assertEqual(get.call_count, count)
+
+    def test_redirect_time_budget_refuses_before_second_request(self):
+        with patch.object(c, "_get", side_effect=w.WebRedirect(301, "/next")) as get, \
+                patch.object(c.time, "monotonic", side_effect=[0, 4]), patch.object(c.time, "sleep") as pause:
+            with self.assertRaisesRegex(w.WebError, "time budget"):
+                c._fetch_page(ROOT+"/", ROOT, lambda _: True, 5)
+            self.assertEqual(get.call_count, 1)
+            pause.assert_not_called()
+
+    def test_redirect_uses_remaining_timeout_after_delay(self):
+        with patch.object(c, "_get", side_effect=[w.WebRedirect(302, "/next"),
+                          ("text/plain", "docs")]) as get, \
+                patch.object(c.time, "monotonic", side_effect=[0, 1, 2]), patch.object(c.time, "sleep"):
+            self.assertEqual(c._fetch_page(ROOT+"/", ROOT, lambda _: True, 5),
+                             (ROOT+"/next", "text/plain", "docs"))
+        self.assertEqual([call.args[1] for call in get.call_args_list], [5, 3])
+
+    def test_redirect_deduplicates_final_source_and_preserves_partial_index(self):
+        html = '<main>Python <a href="/alias">alias</a><a href="/docs">docs</a><a href="/bad">bad</a></main>'
+        responses = [ROBOTS, ("text/html", html), w.WebRedirect(301, "/docs"),
+                     ("text/plain", "Python documentation"), w.WebRedirect(301, "https://other.test/")]
+        diagnostics = []
+        with patch.object(c, "_get", side_effect=responses) as get, patch.object(c.time, "sleep"):
+            data, counts = c.crawl(ROOT, diagnostics=diagnostics)
+        self.assertEqual(counts, (3, 1, 0))
+        self.assertEqual([p["url"] for p in data["pages"]], [ROOT+"/", ROOT+"/docs"])
+        self.assertEqual(get.call_count, 5)
+        self.assertEqual(diagnostics[0][0], ROOT+"/bad")
+        self.assertIn("outside", diagnostics[0][1])
+
+    def test_robots_redirect_remains_fail_closed(self):
+        with patch.object(c, "_get", side_effect=w.WebError("HTTP 301; redirects are not followed")) as get:
+            with self.assertRaises(w.WebError):
+                c.crawl(ROOT)
+            get.assert_called_once_with(ROOT+"/robots.txt", 15, "text/plain")
+
     def test_invalid_seeds(self):
         with patch.object(c, "_get") as get:
             for url in ("http://example.test", ROOT+"?secret=1", ROOT+":444/", ROOT+"/%2e", ROOT+"/../x", ROOT+"/#a"):
