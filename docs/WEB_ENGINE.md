@@ -61,7 +61,10 @@ No overwrite or index merge is performed.
   fragment or percent escapes. Discovered fragment identifiers are removed.
   The origin is not expanded to domains, aliases or subdomains.
 - Resolve and check public unicast addresses before each connection, then
-  connect to a validated numeric address with hostname TLS verification.
+  connect directly using the validated address family and canonical numeric
+  endpoint with hostname TLS verification. Every DNS result must pass validation,
+  even when it exceeds the connection attempt cap. Special-purpose and address
+  translation ranges are conservatively excluded across Python versions.
   Up to four distinct validated addresses share the TCP connection budget;
   no automatic retry of HTTP responses is performed.
 - Content GETs may follow up to three redirects (301, 302, 303, 307, 308) on

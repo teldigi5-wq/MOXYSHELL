@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from moxyshell import cli
 from moxyshell.services import web_crawl as c, web_info as w
@@ -80,33 +80,76 @@ class CrawlTests(unittest.TestCase):
                     c._robots(ROOT, 10)
 
     def test_unsafe_network_resolution(self):
-        for ip in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "224.0.0.1", "100.64.0.1"):
+        for ip in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "224.0.0.1",
+                   "100.64.0.1", "192.0.0.8", "::1", "fe80::1", "ff02::1",
+                   "::ffff:8.8.8.8", "64:ff9b::808:808", "64:ff9b:1::1",
+                   "2001::1", "2002::1", "3fff::1", "5f00::1"):
+            family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+            endpoint = (ip, 443, 0, 0) if family == socket.AF_INET6 else (ip, 443)
             records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443)),
-                       (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))]
-            with patch.object(c.socket, "getaddrinfo", return_value=records), patch.object(c.socket, "create_connection") as connect:
+                       (family, socket.SOCK_STREAM, 6, "", endpoint)]
+            with self.subTest(ip=ip), patch.object(c.socket, "getaddrinfo", return_value=records), patch.object(c.socket, "socket") as create:
                 with self.assertRaises(w.WebError):
                     c._public_connect(("example.test", 443), 5)
-                connect.assert_not_called()
+                create.assert_not_called()
+
+    def test_malformed_resolution_rejected(self):
+        for family, endpoint in (
+            (socket.AF_INET, ("not-an-ip", 443)),
+            (socket.AF_INET, ("8.8.8.8", 80)),
+            (socket.AF_INET, ("2606:4700::1111", 443)),
+            (socket.AF_INET6, ("2606:4700::1111", 443, 0, 1)),
+            (socket.AF_INET6, ("2606:4700::1111", 443, 1, 0)),
+            (socket.AF_INET6, ("2606:4700::1111", 443)),
+            (socket.AF_INET6, ("2606:4700::1111%2", 443, 0, 0)),
+        ):
+            records = [(family, socket.SOCK_STREAM, 6, "", endpoint)]
+            with self.subTest(endpoint=endpoint), patch.object(c.socket, "getaddrinfo", return_value=records), patch.object(c.socket, "socket") as create:
+                with self.assertRaises(w.WebError):
+                    c._public_connect(("example.test", 443), 5)
+                create.assert_not_called()
 
     def test_connect_pinned_numeric_address(self):
-        with patch.object(c.socket, "getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))]), patch.object(c.socket, "create_connection") as connect:
-            self.assertIs(c._public_connect(("example.test", 443), 5), connect.return_value)
-            args = connect.call_args.args
-            self.assertEqual(args[0], ("8.8.8.8", 443))
-            self.assertGreater(args[1], 0)
-            self.assertLessEqual(args[1], 5)
-            self.assertIsNone(args[2])
-            self.assertEqual(connect.call_count, 1)
+        for family, original, expected in (
+            (socket.AF_INET, ("8.8.8.8", 443), ("8.8.8.8", 443)),
+            (socket.AF_INET6, ("2606:4700:0:0:0:0:0:1111", 443, 0, 0),
+             ("2606:4700::1111", 443, 0, 0)),
+        ):
+            records = [(family, socket.SOCK_STREAM, 6, "", original)]
+            with self.subTest(family=family), patch.object(c.socket, "getaddrinfo", return_value=records) as resolve, patch.object(c.socket, "socket") as create:
+                self.assertIs(c._public_connect(("example.test", 443), 5), create.return_value)
+                resolve.assert_called_once_with("example.test", 443, type=socket.SOCK_STREAM)
+                create.assert_called_once_with(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+                sock = create.return_value
+                sock.connect.assert_called_once_with(expected)
+                self.assertGreater(sock.settimeout.call_args.args[0], 0)
+                self.assertLessEqual(sock.settimeout.call_args.args[0], 5)
+                sock.bind.assert_not_called()
+                sock.close.assert_not_called()
 
     def test_validated_address_fallback_and_shared_budget(self):
         records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
                    for ip in ("8.8.8.8", "1.1.1.1")]
+        failed, connected = MagicMock(), MagicMock()
+        failed.connect.side_effect = TimeoutError()
         with patch.object(c.socket, "getaddrinfo", return_value=records), \
-                patch.object(c.socket, "create_connection", side_effect=[TimeoutError(), "connected"]) as connect, \
+                patch.object(c.socket, "socket", side_effect=[failed, connected]), \
                 patch.object(c.time, "monotonic", side_effect=[0, 0, 2]):
-            self.assertEqual(c._public_connect(("example.test", 443), 5), "connected")
-            self.assertEqual([call.args for call in connect.call_args_list],
-                             [(("8.8.8.8", 443), 2.5, None), (("1.1.1.1", 443), 3.0, None)])
+            self.assertIs(c._public_connect(("example.test", 443), 5), connected)
+            failed.connect.assert_called_once_with(("8.8.8.8", 443))
+            connected.connect.assert_called_once_with(("1.1.1.1", 443))
+            failed.settimeout.assert_called_once_with(2.5)
+            connected.settimeout.assert_called_once_with(3.0)
+            failed.close.assert_called_once_with()
+            connected.close.assert_not_called()
+
+    def test_validates_dns_answers_beyond_connection_cap(self):
+        records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
+                   for ip in ("8.8.8.8", "1.1.1.1", "8.8.4.4", "9.9.9.9", "127.0.0.1")]
+        with patch.object(c.socket, "getaddrinfo", return_value=records), patch.object(c.socket, "socket") as create:
+            with self.assertRaises(w.WebError):
+                c._public_connect(("example.test", 443), 5)
+            create.assert_not_called()
 
     def test_failed_page_report_and_index_preservation(self):
         with tempfile.TemporaryDirectory() as tmp:
