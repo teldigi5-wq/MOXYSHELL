@@ -164,8 +164,12 @@ class _HTMLText(HTMLParser):
     _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
              "meta", "param", "source", "track", "wbr"}
 
-    def __init__(self):
+    _BOILERPLATE = {"header", "nav", "footer", "aside", "form"}
+    _BOILERPLATE_ROLES = {"banner", "navigation", "contentinfo", "complementary", "search"}
+
+    def __init__(self, *, filter_boilerplate=False):
         super().__init__(convert_charrefs=True)
+        self.filter_boilerplate = filter_boilerplate
         self.hidden = []
         self.parts = []
 
@@ -176,6 +180,13 @@ class _HTMLText(HTMLParser):
             return
         hidden = tag in self._SKIP or any(key == "hidden" or (key == "aria-hidden" and value == "true")
                                           for key, value in attrs)
+        if self.filter_boilerplate:
+            boilerplate = tag in self._BOILERPLATE or any(
+                key == "role" and value.lower().split()[0] in self._BOILERPLATE_ROLES
+                for key, value in attrs if value and value.strip())
+            if boilerplate:
+                self.parts.append("\n")
+                hidden = True
         if hidden and tag not in self._VOID:
             self.hidden.append(tag)
         elif tag in self._BLOCK:
@@ -188,8 +199,11 @@ class _HTMLText(HTMLParser):
 
     def handle_endtag(self, tag):
         if self.hidden:
-            if tag == self.hidden[-1]:
-                self.hidden.pop()
+            # Recover when an outer hidden element closes before a nested
+            # optional/malformed end tag, without exposing its hidden text.
+            if tag in self.hidden:
+                index = len(self.hidden) - 1 - self.hidden[::-1].index(tag)
+                del self.hidden[index:]
             return
         if tag in self._BLOCK:
             self.parts.append("\n")
@@ -201,7 +215,7 @@ class _HTMLText(HTMLParser):
 
 def _extract(media, raw):
     if media == "text/html":
-        parser = _HTMLText()
+        parser = _HTMLText(filter_boilerplate=True)
         parser.feed(raw)
         parser.close()
         raw = "".join(parser.parts)

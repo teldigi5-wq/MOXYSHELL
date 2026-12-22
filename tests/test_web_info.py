@@ -48,6 +48,16 @@ class WebTests(unittest.TestCase):
         self.assertEqual(page.text, "News\nRead & learn\nVisible")
         self.assertFalse(page.truncated)
 
+    def test_structural_boilerplate_does_not_contaminate_content(self):
+        html = ("<header>Python documentation</header><nav>Menu</nav>"
+                "<div role='navigation'>Links</div><main><h1>Jobs</h1>"
+                "<p>Software positions</p></main><footer>Python documentation</footer>")
+        self.assertEqual(w._extract("text/html", html), ("Jobs\nSoftware positions", False))
+
+    def test_malformed_nested_hidden_tags_do_not_swallow_visible_content(self):
+        html = "<div hidden><p>Secret</div><main>Visible documentation</main>"
+        self.assertEqual(w._extract("text/html", html), ("Visible documentation", False))
+
     def test_truncation_and_escape(self):
         text, truncated = w._extract("text/plain", "a\x1b\u202e\n" + "x" * 7000)
         self.assertTrue(truncated)

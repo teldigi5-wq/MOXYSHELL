@@ -91,7 +91,42 @@ class CrawlTests(unittest.TestCase):
     def test_connect_pinned_numeric_address(self):
         with patch.object(c.socket, "getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))]), patch.object(c.socket, "create_connection") as connect:
             self.assertIs(c._public_connect(("example.test", 443), 5), connect.return_value)
-            connect.assert_called_once_with(("8.8.8.8", 443), 5, None)
+            args = connect.call_args.args
+            self.assertEqual(args[0], ("8.8.8.8", 443))
+            self.assertGreater(args[1], 0)
+            self.assertLessEqual(args[1], 5)
+            self.assertIsNone(args[2])
+            self.assertEqual(connect.call_count, 1)
+
+    def test_validated_address_fallback_and_shared_budget(self):
+        records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
+                   for ip in ("8.8.8.8", "1.1.1.1")]
+        with patch.object(c.socket, "getaddrinfo", return_value=records), \
+                patch.object(c.socket, "create_connection", side_effect=[TimeoutError(), "connected"]) as connect, \
+                patch.object(c.time, "monotonic", side_effect=[0, 0, 2]):
+            self.assertEqual(c._public_connect(("example.test", 443), 5), "connected")
+            self.assertEqual([call.args for call in connect.call_args_list],
+                             [(("8.8.8.8", 443), 2.5, None), (("1.1.1.1", 443), 3.0, None)])
+
+    def test_failed_page_report_and_index_preservation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "demo.json"
+            html = '<p>Python resource</p><a href="/bad">Broken</a>'
+            with patch.object(c, "_get", side_effect=[ROBOTS, ("text/html", html),
+                              w.WebError("HTTP 404")]), patch.object(c.time, "sleep"):
+                result = c.build(ROOT, path)
+            self.assertIn("failed 1", result)
+            self.assertIn(ROOT + "/bad", result)
+            self.assertIn("HTTP 404", result)
+            self.assertIn("Python resource", c.search(path, "Python"))
+
+    def test_navigation_still_available_for_link_discovery(self):
+        html = '<nav><a href="/docs">Documentation</a></nav><main>Python</main>'
+        with patch.object(c, "_get", side_effect=[ROBOTS, ("text/html", html),
+                          ("text/plain", "Python documentation")]), patch.object(c.time, "sleep"):
+            data, counts = c.crawl(ROOT)
+        self.assertEqual(data["pages"][0]["text"], "Python")
+        self.assertEqual(data["pages"][1]["url"], ROOT + "/docs")
 
     def test_invalid_seeds(self):
         with patch.object(c, "_get") as get:

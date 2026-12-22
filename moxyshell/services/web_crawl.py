@@ -17,11 +17,13 @@ from moxyshell.ui.safe_text import safe_terminal_text
 MAX_PAGES = 20
 MAX_LINKS = 200
 MAX_INDEX = 2 * 1024 * 1024
+MAX_CONNECT_ATTEMPTS = 4
 
 
 def _public_connect(address, timeout, source_address=None):
     # Resolve once per connection; connect only to the validated numeric address.
     host, port = address
+    deadline = time.monotonic() + timeout
     records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     addresses = []
     for family, _, _, _, sockaddr in records:
@@ -34,10 +36,24 @@ def _public_connect(address, timeout, source_address=None):
                 or getattr(addr, "ipv4_mapped", None) is not None
                 or getattr(addr, "scope_id", None) is not None):
             raise web.WebError("Crawler requires public unicast IP addresses")
-        addresses.append(sockaddr[0])
+        if len(addresses) < MAX_CONNECT_ATTEMPTS and sockaddr[0] not in addresses:
+            addresses.append(sockaddr[0])
     if not addresses:
         raise web.WebError("Crawler found no public address")
-    return socket.create_connection((addresses[0], port), timeout, source_address)
+    # Validate the complete DNS answer before connecting to ANY address.
+    # Alternate addresses share a single bounded connect budget.
+    candidates = addresses
+    last_error = None
+    for i, candidate in enumerate(candidates):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Crawler connection budget exceeded") from None
+        attempt_timeout = remaining / min(2, len(candidates) - i)
+        try:
+            return socket.create_connection((candidate, port), attempt_timeout, source_address)
+        except OSError as error:
+            last_error = error
+    raise last_error
 
 
 def _url(url):
@@ -114,7 +130,7 @@ class _Links(web._HTMLText):
                 self.links.append(href)
 
 
-def crawl(seed, *, max_pages=5, depth=1, timeout=15):
+def crawl(seed, *, max_pages=5, depth=1, timeout=15, diagnostics=None):
     if type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
         raise web.WebError("Crawl page budget must be 1–20")
     if type(depth) is not int or not 0 <= depth <= 2:
@@ -140,10 +156,12 @@ def crawl(seed, *, max_pages=5, depth=1, timeout=15):
         try:
             media, raw = _get(url, timeout, "text/html, text/plain")
             content, truncated = web._extract(media, raw)
-        except web.WebError:
+        except web.WebError as error:
             if url == seed:
                 raise
             failed += 1
+            if diagnostics is not None:
+                diagnostics.append((url, str(error)))
             continue
         pages.append({"url": url, "text": content, "truncated": truncated})
         if level < depth and media == "text/html":
@@ -179,7 +197,8 @@ def build(seed, output, **options):
     scope, name = _destination(output)
     if (scope.directory / name).exists() or (scope.directory / name).is_symlink():
         raise web.WebError("Index destination already exists; no overwrite permitted")
-    data, counts = crawl(seed, **options)
+    diagnostics = []
+    data, counts = crawl(seed, diagnostics=diagnostics, **options)
     payload = json.dumps(data, ensure_ascii=True, indent=2).encode("ascii")
     if len(payload) > MAX_INDEX:
         raise web.WebError("Index exceeds 2 MiB")
@@ -193,9 +212,12 @@ def build(seed, output, **options):
             file.write(payload)
     except OSError:
         raise web.WebError("Could not create new index; a partial new file may remain") from None
+    details = "".join(
+        f"\nFailed page: {ascii(url)} - {safe_terminal_text(reason, single_line=True)}"
+        for url, reason in diagnostics)
     return (f"Indexed {len(data['pages'])} pages locally; attempted {counts[0]}, "
             f"failed {counts[1]}, blocked {counts[2]} (encountered within budget).\n"
-            f"New index: {ascii(str(directory / name))}\nNo AI requests; index contains untrusted excerpts.")
+            f"New index: {ascii(str(directory / name))}\nNo AI requests; index contains untrusted excerpts." + details)
 
 
 def search(index, query, *, limit=5):
