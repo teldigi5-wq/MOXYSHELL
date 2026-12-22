@@ -25,6 +25,20 @@ storage cap and a 512-entry discovery budget; use explicit paths or remove
 unneeded indexes yourself if full. Content is unencrypted and directory/file
 checks do not eliminate concurrent filesystem races.
 
+To search across managed snapshots instead of only the newest one:
+
+```powershell
+python -m moxyshell search-local "Python documentation" --all
+```
+
+This mode validates every selected snapshot, keeps the most recently retrieved
+page per canonical URL, and reports the retrieval timestamp with each result.
+It derives an in-memory SQLite FTS5 candidate table when available; unsupported
+SQLite builds or SQLite errors fall back to equivalent exact keyword matching.
+Ranking is unchanged. The local corpus is bounded to 128 indexes, 2,560 pages
+and 64 MiB of JSON input, and an invalid snapshot fails the search explicitly.
+No persistent SQLite cache or measured speed improvement is claimed.
+
 Advanced usage remains available in an existing trusted local directory:
 
 ```powershell
@@ -95,7 +109,8 @@ No overwrite or index merge is performed.
 M4.3b first increment: keyless English Wikipedia search via its official
 API, plus improved offline relevance. Remaining work: optional general
 search provider adapters, health checks and richer HTML extraction; consider
-SQLite FTS for larger persistent indexes and provider quotas. M4.3c: explicit multi-source AI research with previews,
+persistent, reusable SQLite FTS indexes (the first in-memory multi-index
+filter is implemented) and provider quotas. M4.3c: explicit multi-source AI research with previews,
 approval, source labels and citation validation. External services are
 optional and their free-tier limits and availability may change.
 

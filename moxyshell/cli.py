@@ -56,7 +56,9 @@ def main(argv=None):
     crawl.add_argument("--timeout", type=float, default=15)
     local_search = commands.add_parser("search-local", help="search a selected local web index without network access")
     local_search.add_argument("query")
-    local_search.add_argument("--index", help="local JSON index; default is the latest managed index")
+    index_selection = local_search.add_mutually_exclusive_group()
+    index_selection.add_argument("--index", help="local JSON index; default is the latest managed index")
+    index_selection.add_argument("--all", action="store_true", help="search all managed local indexes")
     local_search.add_argument("--limit", type=int, default=5)
     create.add_argument("--workspace", required=True)
     create.add_argument("--directory", default=".")
@@ -144,7 +146,11 @@ def main(argv=None):
                     print(web_crawl.build(url, args.output, **options))
             elif args.index is None:
                 from moxyshell.services.web_indexes import ManagedIndexes
-                print(ManagedIndexes().search(args.query, limit=args.limit))
+                store = ManagedIndexes()
+                if args.all:
+                    print(store.search_all(args.query, limit=args.limit))
+                else:
+                    print(store.search(args.query, limit=args.limit))
             else:
                 print(web_crawl.search(args.index, args.query, limit=args.limit))
             return 0

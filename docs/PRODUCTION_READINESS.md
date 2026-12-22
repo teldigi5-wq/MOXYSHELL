@@ -70,9 +70,21 @@ recorded for the candidate commit.
     five-page index: nine samples per revision after warm-up; median
     fresh-process search 357.7 ms at 88e84d1 versus 297.7 ms candidate.
     These are local measurements, not online latency or a release gate.
-    Candidate owner validation and hosted CI remain pending.
+    Owner Windows validation at 528ee96: 1,210 discovered / 6 skipped;
+    version, Wikipedia and offline lookup passed. PR #40 CI run 51037730673
+    completed successfully.
+  - Multi-index offline search: first bounded in-memory FTS5 increment with
+    exact Python fallback and JSON source validation. Persistent acceleration
+    and performance measurements remain future work; owner and hosted CI
+    validation of this increment are pending.
 - M4.3c: multi-source AI research with source-sharing approval and citation
   validation; no automatic execution of retrieved instructions.
+- Native-shell usability milestone: configurable choice of trusted installed
+  shells (PowerShell, pwsh, cmd, Bash and Zsh where supported), opt-in normal
+  profile loading and native default preference. Preserve real user permissions,
+  working directory, environment, terminal signals and exit codes. Test native
+  shell handoff on Windows, Linux and macOS; AI actions still require their
+  separate approval controls.
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.
