@@ -1,13 +1,12 @@
 import argparse
 import json
+import os
 import sys
 
 from moxyshell import __version__
-from moxyshell.core.shell import MoxyShell
-from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise, benchmark
-from moxyshell.ui.banner import StartupBanner
-from moxyshell.ui.terminal import TerminalRenderer
+# Keep parser constants available, but defer command-only services and the
+# virtual terminal engine until the corresponding command is selected.
+from moxyshell.services import ai_gateway, native, ai_conversation, ai_providers, ai_suggest
 
 
 def main(argv=None):
@@ -18,6 +17,9 @@ def main(argv=None):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--virtual", action="store_true", help="start the virtual shell (default)")
     modes.add_argument("--native", action="store_true", help="explicitly start a real OS shell")
+    modes.add_argument("--root", action="store_true", help="explicitly request an administrator/root OS shell")
+    parser.add_argument("--shell", choices=native.SHELL_CHOICES, help="select an installed native shell")
+    parser.add_argument("--profiles", action="store_true", help="allow normal native shell startup profiles")
     commands = parser.add_subparsers(dest="command")
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
@@ -40,14 +42,28 @@ def main(argv=None):
     ai.add_argument("prompt")
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
-    search = commands.add_parser("web-search", help="search through an explicit SearXNG endpoint")
+    search = commands.add_parser("web-search", help="keyless Wikipedia search by default; optional SearXNG")
     search.add_argument("query")
-    search.add_argument("--endpoint", required=True, help="SearXNG origin (HTTPS or literal loopback HTTP)")
+    search.add_argument("--provider", choices=("searxng", "wikipedia"),
+                        help="default Wikipedia, or SearXNG when --endpoint is supplied")
+    search.add_argument("--endpoint", help="SearXNG origin (HTTPS or literal loopback HTTP); required for SearXNG")
     search.add_argument("--limit", type=int, default=5, help="1–10 results")
     search.add_argument("--timeout", type=float, default=30)
     read = commands.add_parser("web-read", help="retrieve bounded text from a user-selected HTTPS page")
     read.add_argument("url")
     read.add_argument("--timeout", type=float, default=30)
+    crawl = commands.add_parser("web-crawl", help="crawl a bounded public HTTPS origin into a new local index")
+    crawl.add_argument("url", help="public HTTPS URL or bare hostname")
+    crawl.add_argument("--output", help="new JSON index file; default is the local managed index directory")
+    crawl.add_argument("--max-pages", type=int, default=5)
+    crawl.add_argument("--depth", type=int, default=1)
+    crawl.add_argument("--timeout", type=float, default=15)
+    local_search = commands.add_parser("search-local", help="search a selected local web index without network access")
+    local_search.add_argument("query")
+    index_selection = local_search.add_mutually_exclusive_group()
+    index_selection.add_argument("--index", help="local JSON index; default is the latest managed index")
+    index_selection.add_argument("--all", action="store_true", help="search all managed local indexes")
+    local_search.add_argument("--limit", type=int, default=5)
     create.add_argument("--workspace", required=True)
     create.add_argument("--directory", default=".")
     create.add_argument("--filename", required=True)
@@ -109,10 +125,18 @@ def main(argv=None):
     integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
     args = parser.parse_args(argv)
 
-    if args.command and (args.virtual or args.native):
-        parser.error("Use subcommands without a shell mode flag")
+    if args.command and (args.virtual or args.native or args.root or args.shell is not None or args.profiles):
+        parser.error("Use subcommands without shell mode or native shell options")
+    if not args.command and not (args.virtual or args.native or args.root):
+        preference = os.environ.get("MOXYSHELL_DEFAULT_MODE", "virtual")
+        if preference not in ("virtual", "native"):
+            parser.error("MOXYSHELL_DEFAULT_MODE must be virtual or native")
+        args.native = preference == "native"
+    if (args.shell is not None or args.profiles) and not args.native:
+        parser.error("--shell and --profiles require native mode; root mode uses its fixed OS shell")
 
     if args.command == "ai-audit":
+        from moxyshell.services import ai_audit
         try:
             print(ai_audit.render(ai_audit.AuditStore().recent(args.limit)))
             return 0
@@ -120,12 +144,49 @@ def main(argv=None):
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
 
+    if args.command in ("web-crawl", "search-local"):
+        from moxyshell.services import web_crawl
+        try:
+            if args.command == "web-crawl":
+                url = web_crawl.cli_url(args.url)
+                options = dict(max_pages=args.max_pages, depth=args.depth, timeout=args.timeout)
+                if args.output is None:
+                    from moxyshell.services.web_indexes import ManagedIndexes
+                    print(ManagedIndexes().build(url, **options))
+                else:
+                    print(web_crawl.build(url, args.output, **options))
+            elif args.index is None:
+                from moxyshell.services.web_indexes import ManagedIndexes
+                store = ManagedIndexes()
+                if args.all:
+                    print(store.search_all(args.query, limit=args.limit))
+                else:
+                    print(store.search(args.query, limit=args.limit))
+            else:
+                print(web_crawl.search(args.index, args.query, limit=args.limit))
+            return 0
+        except ai_gateway.AIError as error:
+            print(f"Web error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
+
     if args.command in ("web-search", "web-read"):
         from moxyshell.services import web_info
         try:
             if args.command == "web-search":
-                print(web_info.render_search(web_info.search(args.query, args.endpoint,
-                                                             limit=args.limit, timeout=args.timeout)))
+                provider = args.provider or ("searxng" if args.endpoint is not None else "wikipedia")
+                if provider == "wikipedia":
+                    if args.endpoint is not None:
+                        raise web_info.WebError("Wikipedia uses its fixed official HTTPS endpoint; omit --endpoint")
+                    from moxyshell.services import web_search
+                    print(web_info.render_search(web_search.wikipedia(args.query, limit=args.limit,
+                                                                      timeout=args.timeout), provider="Wikipedia"))
+                else:
+                    if args.endpoint is None:
+                        raise web_info.WebError("SearXNG search requires --endpoint; omit --provider for free Wikipedia knowledge search")
+                    print(web_info.render_search(web_info.search(args.query, args.endpoint,
+                                                                 limit=args.limit, timeout=args.timeout)))
             else:
                 print(web_info.render_page(web_info.read_page(args.url, timeout=args.timeout)))
             return 0
@@ -177,6 +238,7 @@ def main(argv=None):
             return 1
 
     if args.command == "benchmark":
+        from moxyshell.services import benchmark
         try:
             data = benchmark.measure(args.samples)
             print(json.dumps(data, indent=2) if args.json else benchmark.render(data))
@@ -188,10 +250,12 @@ def main(argv=None):
             return 130
 
     if args.command == "doctor":
+        from moxyshell.services import doctor
         print(json.dumps(doctor.metrics(), indent=2) if args.json else doctor.report())
         return 0
 
     if args.command == "ai-profile":
+        from moxyshell.services import ai_profiles
         try:
             store = ai_profiles.ProfileStore()
             if args.profile_action == "add":
@@ -225,6 +289,7 @@ def main(argv=None):
             return 2
         if args.command == "ai-action" and args.directory is not None and args.workspace is None:
             parser.error("--directory requires --workspace")
+        from moxyshell.services import ai_profiles, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise
         try:
             scope = None
             if args.command in ("ai-action", "ai-create", "ai-revise") and args.workspace is not None:
@@ -300,20 +365,43 @@ def main(argv=None):
         except KeyboardInterrupt:
             return 130
 
+    if args.root:
+        if not native.interactive_terminal():
+            print("Root mode requires an interactive terminal.", file=sys.stderr)
+            return 2
+        from moxyshell.services import native_root
+        print("MOXYSHELL | Root / Administrator requested", flush=True)
+        print("Elevated commands can change or delete system files. OS authorization applies. Type exit to leave.", flush=True)
+        try:
+            return native_root.launch_root()
+        except native_root.ElevationCancelled as error:
+            print(str(error), file=sys.stderr)
+            return 130
+        except OSError as error:
+            print(f"Root shell unavailable: {error}", file=sys.stderr)
+            return 1
+
     if args.native:
         if not native.interactive_terminal():
             print("Native mode requires an interactive terminal.", file=sys.stderr)
             return 2
+        from moxyshell.core.session import ShellSession
+        from moxyshell.ui.banner import StartupBanner
+        from moxyshell.ui.terminal import TerminalRenderer
         try:
-            shell = native.resolve_native_shell()
+            choice = args.shell or os.environ.get("MOXYSHELL_NATIVE_SHELL", "auto")
+            shell = native.resolve_native_shell(choice=choice, profiles=args.profiles)
             print(StartupBanner.render(
                 TerminalRenderer(), ShellSession(), None, native_shell=shell.label
             ), flush=True)
+            if args.profiles:
+                print("Normal shell startup settings are enabled by request; OS policy still applies.", flush=True)
             return native.launch_native(shell)
         except OSError as error:
             print(f"Native shell unavailable: {error}", file=sys.stderr)
             return 1
 
+    from moxyshell.core.shell import MoxyShell
     MoxyShell().run()
     return 0
 

@@ -26,6 +26,20 @@ class WebError(gateway.AIError):
     pass
 
 
+class WebRedirect(WebError):
+    """Internal redirect signal; the caller must validate the destination."""
+
+    def __init__(self, status, location):
+        super().__init__(f"Web endpoint returned HTTP {status}")
+        self.location = location
+
+
+def _valid_location(location):
+    return (isinstance(location, str) and 1 <= len(location) <= 4096
+            and all(33 <= ord(char) <= 126 for char in location)
+            and "\\" not in location)
+
+
 @dataclass(frozen=True)
 class Page:
     url: str
@@ -68,7 +82,8 @@ def _search_target(endpoint):
         raise WebError("Search endpoint must be an HTTPS origin or literal loopback HTTP origin") from None
 
 
-def _request(scheme, host, port, target, *, accept, timeout, body=None):
+def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=None,
+             user_agent=None, report_redirect=False):
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 1 <= timeout <= 120:
         raise WebError("Web timeout must be 1–120 seconds")
     conn = None
@@ -76,11 +91,25 @@ def _request(scheme, host, port, target, *, accept, timeout, body=None):
     try:
         cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
         conn = cls(host, port, timeout=timeout)
-        headers = {"User-Agent": f"MOXYSHELL/{__version__}", "Accept": accept, "Accept-Encoding": "identity"}
+        if connect is not None:
+            conn._create_connection = connect
+        headers = {"User-Agent": user_agent or f"MOXYSHELL/{__version__}", "Accept": accept, "Accept-Encoding": "identity"}
         if body is not None:
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         conn.request("POST" if body is not None else "GET", target, body=body, headers=headers)
         with conn.getresponse() as response:
+            if report_redirect and scheme == "https" and body is None and response.status in (301, 302, 303, 307, 308):
+                if time.monotonic() - start >= timeout:
+                    raise WebError("Web transfer time budget exceeded")
+                locations = response.headers.get_all("Location", [])
+                if len(locations) != 1 or not _valid_location(locations[0]):
+                    raise WebError("Missing, ambiguous or invalid redirect Location")
+                # Never contact a destination here; the crawler owns policy.
+                raise WebRedirect(response.status, locations[0])
+            if response.status == 429:
+                raise WebError("Web endpoint rate limited this request (HTTP 429); wait before retrying")
+            if response.status == 503:
+                raise WebError("Web endpoint temporarily unavailable (HTTP 503); try again later")
             if response.status != 200:
                 raise WebError(f"Web endpoint returned HTTP {response.status}; redirects are not followed")
             header = response.headers
@@ -162,8 +191,12 @@ class _HTMLText(HTMLParser):
     _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
              "meta", "param", "source", "track", "wbr"}
 
-    def __init__(self):
+    _BOILERPLATE = {"header", "nav", "footer", "aside", "form"}
+    _BOILERPLATE_ROLES = {"banner", "navigation", "contentinfo", "complementary", "search"}
+
+    def __init__(self, *, filter_boilerplate=False):
         super().__init__(convert_charrefs=True)
+        self.filter_boilerplate = filter_boilerplate
         self.hidden = []
         self.parts = []
 
@@ -174,6 +207,13 @@ class _HTMLText(HTMLParser):
             return
         hidden = tag in self._SKIP or any(key == "hidden" or (key == "aria-hidden" and value == "true")
                                           for key, value in attrs)
+        if self.filter_boilerplate:
+            boilerplate = tag in self._BOILERPLATE or any(
+                key == "role" and value.lower().split()[0] in self._BOILERPLATE_ROLES
+                for key, value in attrs if value and value.strip())
+            if boilerplate:
+                self.parts.append("\n")
+                hidden = True
         if hidden and tag not in self._VOID:
             self.hidden.append(tag)
         elif tag in self._BLOCK:
@@ -186,8 +226,11 @@ class _HTMLText(HTMLParser):
 
     def handle_endtag(self, tag):
         if self.hidden:
-            if tag == self.hidden[-1]:
-                self.hidden.pop()
+            # Recover when an outer hidden element closes before a nested
+            # optional/malformed end tag, without exposing its hidden text.
+            if tag in self.hidden:
+                index = len(self.hidden) - 1 - self.hidden[::-1].index(tag)
+                del self.hidden[index:]
             return
         if tag in self._BLOCK:
             self.parts.append("\n")
@@ -199,7 +242,7 @@ class _HTMLText(HTMLParser):
 
 def _extract(media, raw):
     if media == "text/html":
-        parser = _HTMLText()
+        parser = _HTMLText(filter_boilerplate=True)
         parser.feed(raw)
         parser.close()
         raw = "".join(parser.parts)
@@ -259,8 +302,8 @@ def search(query, endpoint, *, limit=5, timeout=30):
     return selected
 
 
-def render_search(results):
-    lines = ["MOXYSHELL WEB SEARCH — unverified search results"]
+def render_search(results, *, provider="SearXNG"):
+    lines = [f"MOXYSHELL WEB SEARCH — {provider} — unverified search results"]
     for index, result in enumerate(results, 1):
         lines.extend((f"[{index}] {result.title}", f"    {ascii(result.url)}", f"    {result.snippet}"))
     if not results:

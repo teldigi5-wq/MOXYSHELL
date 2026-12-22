@@ -257,3 +257,33 @@ operations are checked before mutation; replacing a file checks its net
 byte change, and recursive copies check the entire new subtree. These are
 logical storage budgets, not a process-level memory cap. The separate
 serialized snapshot size limit includes JSON overhead.
+
+
+## Native web information engine
+
+The CLI loads `services/web_info.py` for explicit SearXNG querying, single
+HTTPS text retrieval and an approved AI summary. `services/web_crawl.py`
+adds a separate bounded crawl pipeline: seed validation → robots policy →
+same-origin link queue → public-address HTTPS transport → bounded text
+extraction → exclusive JSON index publication. The crawler resolves each
+connection to numeric public unicast addresses and connects to a checked
+address while TLS retains the original hostname. This is a defensive
+network policy, not network isolation. The index contains retrieval time,
+source URLs, excerpts and truncation flags. Offline keyword ranking reads
+only the selected validated index and performs no network or AI request.
+
+The initial portable JSON index avoids an additional database schema and
+runtime dependency; SQLite FTS, richer document extraction, named public
+search APIs and multi-source AI synthesis remain later increments. See
+[web engine design and limitations](WEB_ENGINE.md).
+
+
+The first named knowledge-search adapter (`services/web_search.py`) queries
+the official English Wikipedia Action API through the existing bounded HTTPS
+transport. The CLI defaults to this provider when no endpoint or explicit
+provider is supplied, rejects a custom endpoint for it, and never silently
+falls back to another provider. Parsed snippets are
+displayed as untrusted text, with generated Wikipedia article source links.
+Offline index ranking prioritizes distinct matching full words over repeated
+navigation labels and shows contextual snippets and term coverage. The JSON
+index schema is unchanged.

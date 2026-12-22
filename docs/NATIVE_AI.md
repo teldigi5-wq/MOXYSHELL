@@ -11,8 +11,8 @@ moxyshell --native
 
 The startup banner identifies the selected shell, then hands over the
 interactive terminal. On Windows it launches system Windows PowerShell;
-on Linux it prefers Bash; on macOS it prefers Zsh. Linux and macOS have
-a POSIX sh fallback. Bash, Zsh and PowerShell are launched without the
+with system CMD as a fallback if PowerShell is unavailable. On Linux it
+prefers Bash; on macOS it prefers Zsh. Linux and macOS have a POSIX sh fallback. Bash, Zsh and PowerShell are launched without the
 usual user profile options where supported, and the shell keeps its own
 prompt, command grammar, cwd, history and environment. The shell inherits
 the caller's working directory and environment. Type `exit` to leave.
@@ -23,6 +23,82 @@ There is no sandbox, destructive-command interceptor or native resource
 quota in this milestone. The virtual mode's 58 commands are not injected
 into the native shell; native commands and installed programs are available.
 Explicit native mode refuses non-interactive input/output.
+
+### Select your native shell
+
+| Choice | Supported installation locations |
+| --- | --- |
+| `auto` | Windows PowerShell then CMD; Linux Bash then sh; macOS Zsh then sh |
+| `powershell` | Windows system PowerShell |
+| `cmd` | Windows system Command Prompt |
+| `pwsh` | Windows MSI PowerShell 7 under OS-known Program Files; POSIX fixed system executable directories |
+| `bash`, `zsh`, `sh` | Linux/macOS fixed system executable directories |
+
+```bash
+moxyshell --native --shell bash --profiles
+```
+
+Choose only installed shells. Discovery uses absolute known OS paths, not cwd,
+PATH, arbitrary commands or environment-provided Windows directory paths.
+Custom ZIP, Store and other nonstandard PowerShell installations are not yet
+discovered. On POSIX both auto and explicit names use `/bin`, `/usr/bin`, `/usr/local/bin`,
+then `/opt/homebrew/bin` on macOS only. Auto tries each preferred shell across
+these locations before checking the fallback. An
+unavailable explicit shell is an error. Launch remains a direct native process
+handoff with inherited terminal and working directory.
+
+`--profiles` intentionally permits ordinary interactive startup scripts and
+CMD AutoRun. It does not modify execution policy or request elevation. Default
+options suppress PowerShell/Bash/Zsh profiles and CMD AutoRun where supported;
+POSIX sh implementations may still read ENV and system shell settings may apply.
+Only enable profiles from trusted configuration; this is not a sandbox.
+
+You can set `MOXYSHELL_DEFAULT_MODE=native` in your own terminal environment to
+make the no-argument launch native, or `virtual` to keep the default. Set
+`MOXYSHELL_NATIVE_SHELL` to one of the listed choices for the default native
+shell. Explicit mode and shell flags override these values, and subcommands
+are independent. Profiles require the explicit `--profiles` flag. No automatic
+persistent settings changes, arbitrary startup commands or elevation options
+are accepted. `--root` rejects `--shell` and `--profiles` and retains its
+fixed OS-authorized behavior. The AI command-suggestion target detection is
+unchanged and does not automatically follow this native selection preference.
+
+
+## Root / administrator mode (unreleased)
+
+```bash
+python -m moxyshell --root
+```
+
+Use this only when you intentionally need OS administrator access. The CLI
+requires an interactive terminal and prints an elevation request, not a claim
+that administrator access has already been granted. `--root` is mutually
+exclusive with `--native`, `--virtual` and all subcommands, including AI tools.
+
+- Windows: uses the operating system's system-directory API to locate Windows
+  PowerShell rather than PATH or the SystemRoot environment variable. When the
+  caller is not elevated, the OS processes the `runas` request through UAC;
+  a separate visible elevated shell starts in the Windows system directory.
+  The original terminal waits for the shell to exit and reports its exit code;
+  cancellation returns 130. An already elevated terminal hands off directly.
+- Linux/macOS: uses the absolute OS Bash/Zsh path and a standard absolute
+  sudo path (`/usr/bin/sudo` or `/bin/sudo`). sudo requests the root user and
+  controls authentication and authorization (`-H -u root --`); it may require
+  credentials, or refuse according to local policy. If already running as
+  root, no sudo invocation is needed. The caller's terminal and cwd are used.
+- No forced password collection, escalation bypass, elevated Python relaunch,
+  arbitrary command argument, shell script, automatic AI action, or privilege
+  persistence. Normal user startup profiles are disabled in the selected
+  shells as far as their standard startup flags allow; system policy still
+  applies. `exit` closes the shell. Never run untrusted code as administrator,
+  including a user-writable MOXYSHELL checkout.
+
+Acceptance: mocked authorization/cancellation and exit-code tests, read-only
+Windows API probes, owner-approved UAC live check, sudo live check on Linux and
+macOS, and hosted Windows/Ubuntu CI. Owner Windows 11 validation on `e3cc7c2` confirmed a real elevated PowerShell
+session with an Administrator-token check returning True. Live denial and
+Linux/macOS elevation remain pending; automated tests deliberately never
+request real administrator privileges.
 
 ## Real HTTPS downloads
 
@@ -593,3 +669,16 @@ moxyshell benchmark --samples 5 --json
 ```
 
 JSON diagnostics use a versioned format. The benchmark starts 3–20 fresh Python processes running `moxyshell doctor --json` with host detail probes hidden, no model/provider calls, and a 15-second child timeout. Wall time includes launch, imports, diagnostics and exit. CPU time and peak RAM are measured from the child process up to its diagnostic sample point, not the benchmark parent. The report provides minimum/median/maximum elapsed time, median CPU time and maximum available peak RAM with sample count; unsupported memory measurements remain unavailable. Results vary by machine, OS, Python version, import caches and system load. They do not quantify idle interactive-shell, native child-command, GPU, local inference or remote provider usage. JSON output contains no paths, API keys, prompts, or model responses.
+
+
+## Local web crawling and search
+
+Use `web-crawl` to create a new bounded local index, and `search-local`
+to query its cached excerpts without a network or AI provider. The crawler
+does not automatically send its results to any AI. See
+[web engine](WEB_ENGINE.md) for scope and setup.
+
+
+For encyclopedia search without a separate search server, use
+`web-search QUERY`; explicit `--provider wikipedia` is also supported. The supplied query is sent to the official
+English Wikipedia API, not to an AI provider. It is not general web search.
