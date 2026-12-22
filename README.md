@@ -182,6 +182,29 @@ python main.py
 
 MOXYSHELL is not currently published to PyPI.
 
+## Real HTTPS downloads (unreleased development)
+
+The top-level CLI now has a separate real download command. The original
+`download` inside the default virtual shell is still an offline simulation.
+
+```bash
+python -m moxyshell download "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE" --output moxy-license.txt --sha256 9d8b8ba5eef90489f6299a475706839bbc1b056078e58c1e8d0230c9646773f5
+```
+
+Use a trusted existing directory and a new portable filename. Transfers use
+direct HTTPS with normal certificate validation, a default 100 MiB limit
+(configurable 1–512 MiB), numeric progress and SHA-256. The destination is
+published only after successful transfer and validation; existing files
+are never overwritten. The expected hash is optional but recommended.
+A computed hash alone does not establish authenticity. Downloaded files
+are never executed or extracted.
+
+This initial mode does not follow redirects, use proxies or supply
+authentication. Local destination filesystems must support hard links.
+Socket timeouts and a between-read transfer deadline provide bounded
+operation checks, not a hard wall-clock limit. See
+[real download details](docs/NATIVE_AI.md#real-https-downloads) for limits.
+
 ## Native mode and AI (unreleased development)
 
 Discover available models with `moxyshell ai-models`, then use
@@ -433,7 +456,7 @@ rights; it is not a sandbox. The separate AI command sends only the supplied
 prompt to the selected endpoint (interactive chat also sends retained chat context)
 and never executes returned model text.
 
-- Downloads are simulated.
+- Virtual shell downloads are simulated. Explicit top-level `moxyshell download` performs a real HTTPS transfer.
 - The virtual MoxyAI simulation operates offline. The opt-in AI gateway can contact a user-selected endpoint.
 - MozKit provisions virtual workspaces.
 - Mathematical expressions are evaluated through a
@@ -465,12 +488,24 @@ for limits and remaining hardening work.
 | M5: Release candidate | Resolve beta feedback, run performance and recovery checks, final security and platform review | Planned |
 | M6: v1.0.0 Stable | Defined supported platforms, compatibility/support policy, reviewed release and verified artifacts | Planned; no date or production guarantee |
 
+### M4 development increments
+
+| Increment | Scope | Status |
+| --- | --- | --- |
+| M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Implemented on feature branch; validation pending |
+| M4.2 | Read-only CPU, RAM, GPU, disk and process diagnostics | Planned |
+| M4.3 | Explicit web retrieval and source-aware AI summaries | Planned |
+| M4.4 | Approved AI system information tools | Planned |
+| M4.5 | Scoped coding assistance and reviewable file changes | Planned |
+| M4.6 | Approval-controlled automation | Planned |
+| M4.7 | Security review, reliability and release acceptance | Planned |
+
 ### Beta 1 acceptance checklist
 
 - [x] Integrated Windows/Ubuntu baseline passed (Python 3.11 and 3.12).
 - [x] Prepare a canonical beta version and prerelease integrity tests.
 - [ ] Pass candidate CI and clean wheel/source distribution installation.
-- [ ] Verify upgrade from the actual published v0.1.0 wheel with existing state.
+- [x] Windows upgrade from the actual published v0.1.0 wheel at beta preparation commit 7c6daac preserved the original file, alias and snapshot hash; repeat on the final candidate.
 - [ ] Complete independent security review and resolve release-blocking findings.
 - [ ] Measure native shell behavior, interactive CPU/RAM and sustained workloads.
 - [ ] Run macOS verification; until then, do not claim current macOS validation.

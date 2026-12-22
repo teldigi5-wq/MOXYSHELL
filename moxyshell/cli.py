@@ -80,6 +80,13 @@ def main(argv=None):
     bench = commands.add_parser("benchmark", help="measure fresh-process offline diagnostic performance")
     bench.add_argument("--samples", type=int, default=5, help="fresh processes to measure (3–20)")
     bench.add_argument("--json", action="store_true", help="emit versioned JSON benchmark results")
+    download = commands.add_parser("download", help="download a real file from an explicit HTTPS URL")
+    download.add_argument("url")
+    download.add_argument("--output", required=True, help="new file in an existing local directory")
+    download.add_argument("--sha256", help="expected SHA-256 (recommended)")
+    download.add_argument("--max-mib", type=int, default=100, help="maximum download size in MiB (1–512)")
+    download.add_argument("--timeout", type=float, default=30, help="socket timeout in seconds (1–120)")
+    download.add_argument("--deadline", type=float, default=300, help="transfer time budget in seconds (1–1800; checked between reads)")
     integrity = commands.add_parser("verify-dist", help="check built distributions against a selected source tree offline")
     integrity.add_argument("--directory", default="dist", help="directory containing exactly one wheel and source archive")
     integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
@@ -95,6 +102,25 @@ def main(argv=None):
         except ai_gateway.AIError as error:
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
+
+    if args.command == "download":
+        from moxyshell.services import real_download
+        try:
+            result = real_download.retrieve(
+                args.url, args.output, sha256=args.sha256, max_mib=args.max_mib,
+                timeout=args.timeout, deadline=args.deadline, progress=real_download.Progress(),
+            )
+            print(f"Downloaded: {ascii(str(result.path))}")
+            print(f"Bytes: {result.size} | Seconds: {result.elapsed:.2f}")
+            print(f"SHA256: {result.sha256}")
+            print("Expected checksum matched." if args.sha256 else "Checksum computed only; authenticity not verified.")
+            return 0
+        except real_download.DownloadError as error:
+            print(f"Download error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            print("Download interrupted.", file=sys.stderr)
+            return 130
 
     if args.command == "verify-dist":
         from moxyshell.services import distribution_integrity

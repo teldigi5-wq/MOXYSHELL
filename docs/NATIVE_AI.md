@@ -24,6 +24,46 @@ quota in this milestone. The virtual mode's 58 commands are not injected
 into the native shell; native commands and installed programs are available.
 Explicit native mode refuses non-interactive input/output.
 
+## Real HTTPS downloads
+
+This is a direct human-invoked CLI tool, not an AI action or virtual shell
+command. Run it outside the virtual prompt:
+
+```bash
+python -m moxyshell download "https://example.org/file.txt" --output file.txt --max-mib 100 --timeout 30 --deadline 300
+```
+
+Replace the example URL with a direct trusted HTTPS file URL. A known
+SHA-256 from a separate trusted source can be supplied with `--sha256`.
+The default limit is 100 MiB; the maximum configurable limit is 512 MiB.
+Output must be a new portable filename in a trusted existing directory.
+Direct requests use normal OS/Python trust roots and hostname verification;
+no inherited proxies, cookies, credentials, redirect following, retries,
+decompression, archives extraction or executable launching. Query strings
+are sent to the selected host and are not printed by MOXYSHELL; avoid
+putting secrets in CLI arguments. Private endpoints can be deliberately
+selected by the human user; this is not a network sandbox.
+
+Only HTTP 200 is accepted. Content-Length and chunked framing are checked;
+EOF-delimited transfers require a supplied digest. The socket timeout
+(1–120 seconds) bounds individual blocking operations, and the transfer
+budget (1–1800 seconds) is checked between reads; neither is a hard DNS or
+header deadline. Interactive stderr displays throttled numeric progress.
+Ctrl+C cancels while transferring. The result contains byte count, elapsed
+time and SHA-256; without an expected digest it proves no authenticity.
+
+A temporary staging file in the selected directory is fsynced before
+publication using an exclusive hard link. Local filesystems without hard
+link support are rejected; no unsafe overwrite fallback. Existing targets,
+including links, are refused; a destination created by another writer
+during transfer is not replaced. Staging cleanup is attempted on failures
+or cancellation; forced termination or concurrent directory mutation can
+leave a .part file. Path identity checks are best effort, not protection
+against malicious processes sharing the user's permissions or unusual
+filesystem semantics. A cancellation immediately after publication may
+leave a complete file. Inspect the destination before retrying. Do not
+automatically trust or run downloaded content.
+
 ## Local AI
 
 Start Ollama separately, then discover the model IDs advertised by the server:

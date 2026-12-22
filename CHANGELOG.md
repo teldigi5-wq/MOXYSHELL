@@ -10,6 +10,8 @@
 - Command previews, approval-controlled read-only actions, optional local audit and constrained new text-file creation/revision.
 - Offline diagnostics, benchmark and distribution integrity verifier.
 
+- Direct user-invoked HTTPS downloader with bounded size, numeric progress, optional expected SHA-256 and no-overwrite publication (M4.1 development).
+
 ### Hardened
 
 - Virtual input, history, file storage, resource and numeric evaluation limits.
