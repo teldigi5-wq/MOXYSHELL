@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import stat
 import tempfile
 
 from datetime import datetime, timezone
@@ -399,7 +400,29 @@ class StateStore:
             "nodes": counter[0]
         }
 
+    @staticmethod
+    def _file_identity(info):
+        if (not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0)
+                & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise ValueError("Snapshot must be an ordinary single-link file")
+        return info.st_dev, info.st_ino
+
+    @classmethod
+    def _file_state(cls, info):
+        return (cls._file_identity(info), info.st_size,
+                info.st_mtime_ns, info.st_ctime_ns)
+
+    def _destination_state(self):
+        try:
+            return self._file_state(self.path.lstat())
+        except FileNotFoundError:
+            return None
+
     def save(self, shell):
+
+        previous = self._destination_state()
 
         data = self.capture(shell)
 
@@ -439,6 +462,8 @@ class StateStore:
 
                 os.fsync(file.fileno())
 
+            if self._destination_state() != previous:
+                raise ValueError("Snapshot destination changed during save")
             os.replace(temporary, self.path)
 
         finally:
@@ -454,12 +479,36 @@ class StateStore:
 
     def read(self):
 
-        with self.path.open("rb") as file:
+        path_info = self.path.lstat()
+        identity = self._file_identity(path_info)
+        if path_info.st_size > self.MAX_SIZE:
+            raise ValueError("Workspace snapshot is too large")
 
-            payload = file.read(
-                self.MAX_SIZE + 1
-            )
+        flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                 | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
+        fd = os.open(self.path, flags)
+        try:
+            file = os.fdopen(fd, "rb")
+        except BaseException:
+            os.close(fd)
+            raise
 
+        with file:
+            before = self._file_state(os.fstat(file.fileno()))
+            # Windows path and handle timestamps can differ after a write.
+            # Compare identity across interfaces, and state on the same handle.
+            if before[0] != identity:
+                raise ValueError("Snapshot changed before reading")
+            if before[1] > self.MAX_SIZE:
+                raise ValueError("Workspace snapshot is too large")
+            payload = file.read(self.MAX_SIZE + 1)
+            if self._file_state(os.fstat(file.fileno())) != before:
+                raise ValueError("Snapshot changed while reading")
+
+        if (self._file_state(self.path.lstat()) != self._file_state(path_info)
+                or len(payload) != before[1]):
+            raise ValueError("Snapshot changed while reading")
         if len(payload) > self.MAX_SIZE:
             raise ValueError("Workspace snapshot is too large")
 
@@ -516,4 +565,4 @@ class StateStore:
 
     def exists(self):
 
-        return self.path.is_file()
+        return self._destination_state() is not None

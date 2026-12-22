@@ -22,7 +22,7 @@ to test.
 | --- | --- | --- |
 | Virtual shell | Virtual workspace, bounded commands and logical storage quotas | Not an OS sandbox or hard memory limit; local state is unencrypted |
 | Virtual display | Renderer escapes control characters in virtual command output, editor history/completions, prompt fields and offline assistant/progress output | Not protection against all misleading text; native shell output and OS-managed input echo are outside this boundary |
-| Workspace persistence | Bounded snapshot bytes, JSON structure, strict version-1 fields, candidate validation before restore; temporary-file save and atomic replacement | No encryption, hostile-path confinement or guaranteed power-loss recovery |
+| Workspace persistence | Bounded snapshot bytes and JSON structure, strict version-1 fields, ordinary single-link leaf checks, candidate validation before restore; temporary-file save, best-effort conflict check and atomic replacement | No encryption, hostile-path confinement or guaranteed power-loss recovery |
 | Native mode | Explicit launch of the user's OS shell | Real commands have current user permissions; no AI interception or resource sandbox |
 | AI chat and suggestions | Explicit endpoint and model, text-only responses, no autonomous shell execution | Provider may log input or return misleading text; local servers are trusted by the user |
 | AI actions | Allowlisted built-in operations, exact approval, local results | Read-only probes may block; workspace validation is not OS isolation |

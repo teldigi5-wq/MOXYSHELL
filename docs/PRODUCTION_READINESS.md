@@ -148,3 +148,19 @@ deep malformed input, maximum valid node/alias counts and depth, escaped
 strings, and a failed file fsync preserving the previous snapshot. This
 does not guarantee recovery after power loss, directory metadata durability,
 or protection from hostile concurrent changes to the host snapshot path.
+
+
+## Snapshot file boundary
+
+Snapshot reads reject non-regular files, multiple hard links and leaf
+reparse points; compare the selected path's identity to the opened file
+descriptor and check size and timestamps before and after the bounded read.
+On platforms providing them, non-following and nonblocking open flags reduce
+the risk of following a replaced leaf or blocking on a FIFO. Saving rejects
+non-ordinary existing destinations and checks that the destination remains
+unchanged immediately before atomic replacement, including when no snapshot
+existed at entry. A detected conflict removes the temporary file and leaves
+the competing writer's destination intact. These are best-effort checks,
+not a lock or atomic compare-and-swap. Ancestor links, concurrent changes
+after the final check, filesystems with weak metadata semantics, and
+power-loss durability remain outside these guarantees.
