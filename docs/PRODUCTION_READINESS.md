@@ -25,10 +25,89 @@ recorded for the candidate commit.
 
 - M4.1: explicit real HTTPS download; verify transport framing, size bounds,
   expected hash mismatch, cancellation and destination collision handling,
-  plus actual HTTPS transfer and Windows/Ubuntu CI. No AI execution.
-- M4.2–M4.7: system probes, explicit web retrieval, scoped AI tools,
-  approval-controlled automation, and release-quality security/reliability
-  evidence. Each requires its own review and acceptance.
+  plus actual HTTPS transfer and Windows/Ubuntu CI. Owner verified a
+  checksum-matched 1082-byte GitHub transfer on Windows at 37bda24;
+  all four CI jobs passed in run 50971280966. No AI execution.
+- M4.2: read-only host metrics (Windows/Linux CPU, RAM and optional
+  processes, selected filesystem, explicit NVIDIA utility). Require
+  actual host probes on both platforms and live NVIDIA verification on
+  supported hardware; report unsupported data as unavailable. Owner
+  verified Windows, process listing and RTX 4050 GPU/VRAM at be7a25b;
+  all four CI jobs passed in run 50972229700.
+- M4.3: explicit SearXNG-compatible search, bounded HTTPS text source reading
+  and approval-controlled summaries. Verify live search on configured
+  instance, page retrieval, AI excerpt sharing/cancellation and non-execution
+  of untrusted source content. Owner verified a public HTTPS source and
+  local Qwen summary with explicit approval at 6c9ef4a; all four CI jobs
+  passed in run 50973369175. Live search remains pending due to an
+  unreachable local port 8888 (owner TCP and independent HTTP checks failed). Source attribution is not
+  fact checking.
+- M4.3a: native single-origin crawl and bounded local JSON text index.
+  Require deterministic network-policy, file safety and offline query tests,
+  a live permitted HTTPS crawl, Windows/Ubuntu CI and artifact validation.
+  Owner verified the initial Windows regression suite (1172 discovered,
+  6 skipped); live crawl found an overbroad robots group restriction and no
+  index was created. Group selection and missing-index diagnostics were
+  corrected. Owner verified 59f37af on Windows: 1176 discovered, 6 skipped;
+  4 real Python.org pages indexed from 5 attempts (1 failed, 0 blocked),
+  and offline search returned cached source links. A later hardened crawl
+  identified the previously failed Python.org PSF page as HTTP 301.
+  No API fee, but network and storage costs remain; this is not global search.
+- M4.3b: first keyless Wikipedia provider and improved offline keyword
+  relevance; require live API verification and CI. Additional named search
+  providers, explicit credentials/quotas, caching, health checks and richer
+  extraction remain planned.
+  - PR #37: extraction and crawl recovery hardening; owner Windows 1,186
+    discovered / 6 skipped, all four CI jobs passed (run 51028494832).
+  - PR #38: bounded same-origin redirect handling; owner Windows 1,196
+    discovered / 6 skipped, five live pages indexed with no failures, all
+    four CI jobs passed (run 51032118709).
+  - PR #39: default keyless Wikipedia, optional managed local indexes;
+    owner Windows 1,207 discovered / 6 skipped, live default search, crawl
+    and offline index lookup passed; all four CI jobs passed (run 51035535368).
+  - Next performance increment: defer virtual-shell and unrelated service
+    imports for non-interactive commands. Paired local benchmark with a
+    five-page index: nine samples per revision after warm-up; median
+    fresh-process search 357.7 ms at 88e84d1 versus 297.7 ms candidate.
+    These are local measurements, not online latency or a release gate.
+    Owner Windows validation at 528ee96: 1,210 discovered / 6 skipped;
+    version, Wikipedia and offline lookup passed. PR #40 CI run 51037730673
+    completed successfully.
+  - Multi-index offline search: first bounded in-memory FTS5 increment with
+    exact Python fallback and JSON source validation. Persistent acceleration
+    and performance measurements remain future work. Owner Windows 11 at e3cc7c2
+    confirmed a live SQLite FTS5 search of one index (five pages); the full
+    suite exposed a timing-dependent test when mocked crawls shared the same
+    clock timestamp. Controlled timestamps and explicit tie coverage remove
+    the test assumption. Owner confirmed f7108be: 1,225 discovered / 6 skipped,
+    all remaining tests passed. PR #41 all four CI jobs passed (run 51042831645).
+- M4.3c: multi-source AI research with source-sharing approval and citation
+  validation; no automatic execution of retrieved instructions.
+- Native root/administrator mode: explicit interactive `--root` through
+  Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
+  Root shell uses fixed system executables and OS authorization. Verify actual
+  elevation and denied/cancelled sessions on each OS; automated tests mock
+  privilege-changing calls and read-only Windows probes check API availability.
+  Owner Windows 11 validation at e3cc7c2 confirmed a real Administrator
+  PowerShell token. Cancellation and Linux/macOS live checks remain pending.
+- Native-shell usability increment: selectable installed shells from known OS
+  locations, explicit normal profile loading and optional environment-based
+  native default preference. Explicit selections fail closed when unavailable;
+  root remains separate with fixed executables. Thirty-two focused native/root
+  tests passed in local Windows staging, including real read-only known-folder
+  discovery; Windows PowerShell and CMD paths resolved, standard MSI pwsh was
+  not installed. Owner Windows 11 at 83d4ec6: 1,234 tests discovered, 6 skipped,
+  no failures; live CMD and Windows PowerShell launch/exit verified, unavailable
+  PowerShell 7 reported correctly. PR #42 all four CI jobs passed
+  (run 51045209783). Auto shell
+  discovery follow-up checks known system paths before fallback, prefers
+  Windows PowerShell over CMD and preserves explicit choices without fallback.
+  Live profile behavior and Linux/macOS sessions remain pending. Preserve working directory, environment, signals and exit codes;
+  measure performance and test terminal compatibility across operating systems.
+  AI actions still require their separate approval controls.
+- M4.4–M4.7: scoped AI tools, approval-controlled
+  automation, and release-quality security/reliability evidence. Each
+  requires its own review and acceptance.
 
 The Windows upgrade from the published v0.1.0 wheel to 7c6daac was confirmed
 by the owner: the original file, alias and snapshot SHA-256 survived.
@@ -150,7 +229,8 @@ Multi-operation commands are not general transactions.
 
 ## Native/AI initial development gate
 
-- Default launch remains virtual; real shell requires explicit `--native`.
+- Default launch remains virtual; native mode requires `--native` or an explicit
+  user-configured `MOXYSHELL_DEFAULT_MODE=native` environment preference.
 - Native mode requires interactive input and output and warns of real changes.
 - AI requests require an explicit CLI invocation and send only the chosen prompt.
 - No redirects, automatic proxy configuration, tool execution or stored credentials.
