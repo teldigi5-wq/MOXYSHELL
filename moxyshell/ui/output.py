@@ -2,6 +2,7 @@ import re
 
 from moxyshell.core.parser import parse_command
 from moxyshell.ui.themes import ThemeManager
+from moxyshell.ui.safe_text import safe_terminal_text
 
 
 class OutputRenderer:
@@ -28,9 +29,7 @@ class OutputRenderer:
         if not isinstance(result, str):
             return result
 
-        # Commands such as theme may already supply ANSI color.
-        if "\033[" in result:
-            return result
+        result = safe_terminal_text(result)
 
         palette = ThemeManager.get_theme(theme)
 
@@ -104,6 +103,13 @@ class OutputRenderer:
             "File updated:"
         )):
             return palette.success, False
+
+        if command == "theme":
+            for theme in ThemeManager.list_themes():
+                if line in (f"* {theme.name:<12} {theme.title}",
+                            f"  {theme.name:<12} {theme.title}",
+                            f"Theme selected: {theme.title}"):
+                    return theme.accent, True
 
         if command == "help":
 

@@ -68,7 +68,7 @@ The interactive editor discards an overlong line rather than executing
 a truncated command. Ctrl+U explicitly clears the line and overflow state.
 The plain input fallback still relies on Python's input() and validates
 the result before execution. These limits are not a hard process-memory
-cap. Virtual shell escape sanitization remains separate work. Live path validation and copy/move preflight enforce the same
+cap. Live path validation and copy/move preflight enforce the same
 64-level depth limit as snapshots; over-depth operations leave the tree unchanged.
 Simulated download history evicts the oldest records without deleting virtual
 files; history remains session-local.
@@ -113,8 +113,12 @@ See [security policy and trust boundaries](SECURITY.md) for the current
 threat-model baseline and reporting guidance. AI display rendering visibly
 escapes explicit bidirectional formatting controls without rewriting
 conversation history or structured action data. This is one targeted
-display-hardening measure, not a complete audit. Review of filesystem
-race conditions, virtual shell rendering and quota performance, native shell behavior,
+display-hardening measure, not a complete audit. Virtual command results,
+prompt fields, interactive editor history/completions, offline assistant output
+and download progress labels escape control characters at display time.
+Theme styling is applied by the renderer, not supplied by command results.
+Stored data and programmatic pipeline results are unchanged. Review of filesystem
+race conditions, residual display spoofing and quota performance, native shell behavior,
 provider privacy, dependency/build provenance and recovery remains open.
 
 ## Calculator review baseline

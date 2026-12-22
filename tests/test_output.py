@@ -110,7 +110,7 @@ class OutputRendererTests(unittest.TestCase):
             content
         )
 
-    def test_08_existing_ansi_preservation(self):
+    def test_08_untrusted_ansi_escaped(self):
 
         content = "\033[31mExisting color\033[0m"
 
@@ -119,7 +119,7 @@ class OutputRendererTests(unittest.TestCase):
                 "theme ember",
                 content
             ),
-            content
+            r"\x1b[31mExisting color\x1b[0m"
         )
 
     def test_09_multiline_preservation(self):

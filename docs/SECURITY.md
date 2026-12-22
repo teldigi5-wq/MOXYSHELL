@@ -21,6 +21,7 @@ to test.
 | Surface | Intended boundary | Remaining limitations |
 | --- | --- | --- |
 | Virtual shell | Virtual workspace, bounded commands and logical storage quotas | Not an OS sandbox or hard memory limit; local state is unencrypted |
+| Virtual display | Renderer escapes control characters in virtual command output, editor history/completions, prompt fields and offline assistant/progress output | Not protection against all misleading text; native shell output and OS-managed input echo are outside this boundary |
 | Native mode | Explicit launch of the user's OS shell | Real commands have current user permissions; no AI interception or resource sandbox |
 | AI chat and suggestions | Explicit endpoint and model, text-only responses, no autonomous shell execution | Provider may log input or return misleading text; local servers are trusted by the user |
 | AI actions | Allowlisted built-in operations, exact approval, local results | Read-only probes may block; workspace validation is not OS isolation |
@@ -36,6 +37,11 @@ to test.
   about security. Explicit bidi formatting controls are displayed as escapes
   in AI chat; this does not prevent deceptive text, Unicode lookalikes or
   all forms of display spoofing.
+- Virtual terminal output displays ESC, C0/C1 controls (except newline and
+  tab in multiline output), explicit bidi controls and lone surrogates as
+  visible escapes. Carriage returns are escaped even in CRLF text. Single-line
+  fields also escape newline and tab. This applies to displayed text only;
+  virtual files, history and pipeline results retain their original contents.
 - Keep API keys in the chosen environment variables, not in profiles, source
   files, commit messages, prompts, command-line values or public logs.
 - Verify the selected endpoint before sending prompts or documents; only

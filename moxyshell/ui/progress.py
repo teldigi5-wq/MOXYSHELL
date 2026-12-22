@@ -2,6 +2,7 @@ import sys
 import shutil
 
 from moxyshell.ui.terminal import TerminalRenderer
+from moxyshell.ui.safe_text import safe_terminal_text
 from moxyshell.ui.themes import ThemeManager
 
 from math import ceil, isfinite
@@ -294,7 +295,7 @@ class ProgressRenderer:
                 "[SIM] Initializing virtual transfer",
                 "accent"
             ) + "\n"
-            f"Package : {filename}\n"
+            f"Package : {safe_terminal_text(filename, single_line=True)}\n"
             f"Size    : {total_mb:.2f} MB\n"
             "Source  : Virtual repository\n"
             "Mode    : Offline simulation\n"
@@ -358,11 +359,11 @@ class ProgressRenderer:
 
         else:
             self.stream.write(
-                f"[STATUS] {result.status}\n"
+                f"[STATUS] {safe_terminal_text(result.status, single_line=True)}\n"
             )
 
         self.stream.write(
-            f"Package     : {result.filename}\n"
+            f"Package     : {safe_terminal_text(result.filename, single_line=True)}\n"
             f"Transferred : "
             f"{result.downloaded_mb:.2f}/"
             f"{result.total_mb:.2f} MB\n"
