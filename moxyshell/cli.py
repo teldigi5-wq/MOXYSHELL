@@ -25,7 +25,8 @@ def main(argv=None):
     action = commands.add_parser("ai-action", help="approve a supported read-only host action")
     create = commands.add_parser("ai-create", help="preview and approve creation of a new plain-text file")
     revise = commands.add_parser("ai-revise", help="review a diff and create a separate revised text copy")
-    for command in (ai, chat, suggest, action, create, revise):
+    summary = commands.add_parser("web-summary", help="retrieve a page and approve sharing its excerpt with AI")
+    for command in (ai, chat, suggest, action, create, revise, summary):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -37,6 +38,16 @@ def main(argv=None):
         if command in (ai, chat):
             command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    summary.add_argument("url")
+    summary.add_argument("--question", default="Summarize the source in concise natural language.")
+    search = commands.add_parser("web-search", help="search through an explicit SearXNG endpoint")
+    search.add_argument("query")
+    search.add_argument("--endpoint", required=True, help="SearXNG origin (HTTPS or literal loopback HTTP)")
+    search.add_argument("--limit", type=int, default=5, help="1–10 results")
+    search.add_argument("--timeout", type=float, default=30)
+    read = commands.add_parser("web-read", help="retrieve bounded text from a user-selected HTTPS page")
+    read.add_argument("url")
+    read.add_argument("--timeout", type=float, default=30)
     create.add_argument("--workspace", required=True)
     create.add_argument("--directory", default=".")
     create.add_argument("--filename", required=True)
@@ -108,6 +119,21 @@ def main(argv=None):
         except ai_gateway.AIError as error:
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
+
+    if args.command in ("web-search", "web-read"):
+        from moxyshell.services import web_info
+        try:
+            if args.command == "web-search":
+                print(web_info.render_search(web_info.search(args.query, args.endpoint,
+                                                             limit=args.limit, timeout=args.timeout)))
+            else:
+                print(web_info.render_page(web_info.read_page(args.url, timeout=args.timeout)))
+            return 0
+        except web_info.WebError as error:
+            print(f"Web error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
 
     if args.command == "monitor":
         from moxyshell.services import monitor
@@ -185,16 +211,16 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise", "web-summary"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise", "web-summary") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
             return 2
-        if args.command in ("ai-action", "ai-create", "ai-revise") and not native.interactive_terminal():
+        if args.command in ("ai-action", "ai-create", "ai-revise", "web-summary") and not native.interactive_terminal():
             print("AI actions require an interactive terminal.", file=sys.stderr)
             return 2
         if args.command == "ai-action" and args.directory is not None and args.workspace is None:
@@ -216,6 +242,10 @@ def main(argv=None):
                     print("\n".join(names))
                 else:
                     print("No models advertised by the endpoint.", file=sys.stderr)
+            elif args.command == "web-summary":
+                from moxyshell.services import web_info
+                model = profile.model if profile else args.model
+                return web_info.summarize(args.url, args.question, provider, model, max_tokens=args.max_tokens, **options)
             elif args.command == "ai-revise":
                 model = profile.model if profile else args.model
                 return ai_revise.run(scope, args.source, args.filename, provider, model, args.prompt,

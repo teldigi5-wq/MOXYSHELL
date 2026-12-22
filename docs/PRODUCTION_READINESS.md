@@ -31,8 +31,14 @@ recorded for the candidate commit.
 - M4.2: read-only host metrics (Windows/Linux CPU, RAM and optional
   processes, selected filesystem, explicit NVIDIA utility). Require
   actual host probes on both platforms and live NVIDIA verification on
-  supported hardware; report unsupported data as unavailable.
-- M4.3–M4.7: explicit web retrieval, scoped AI tools, approval-controlled
+  supported hardware; report unsupported data as unavailable. Owner
+  verified Windows, process listing and RTX 4050 GPU/VRAM at be7a25b;
+  all four CI jobs passed in run 50972229700.
+- M4.3: explicit SearXNG-compatible search, bounded HTTPS text source reading
+  and approval-controlled summaries. Verify live search on configured
+  instance, page retrieval, AI excerpt sharing/cancellation and non-execution
+  of untrusted source content. Source attribution is not fact checking.
+- M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.
 

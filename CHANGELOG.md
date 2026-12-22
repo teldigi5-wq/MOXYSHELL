@@ -14,6 +14,8 @@
 
 - Read-only system monitor with measured CPU/RAM, filesystem capacity, optional process snapshot and explicitly invoked NVIDIA GPU/VRAM diagnostics (M4.2 development).
 
+- Explicit SearXNG search, bounded HTTPS text retrieval and approval-controlled source-based AI summaries with local source link (M4.3 development).
+
 ### Hardened
 
 - Virtual input, history, file storage, resource and numeric evaluation limits.

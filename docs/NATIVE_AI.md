@@ -107,6 +107,47 @@ explicit process/GPU request flags. These are local snapshots only, not
 continuous monitoring, AI-generated estimates, or an application-specific
 RAM/CPU measurement. No AI model or endpoint is contacted.
 
+## Web search and source reading
+
+These commands are explicit human-invoked tools; regular AI chat still does
+not automatically browse the web. A configured SearXNG instance must allow
+JSON response format. Provide its origin only (no path, query or credentials).
+Plain HTTP is accepted only for numeric loopback addresses; HTTPS is accepted
+for user-selected origins. A POST to /search sends q, format=json and
+categories=general. Up to ten unique direct HTTPS results are displayed
+with title and short snippet. No automatic result opening, ranking guarantee,
+freshness guarantee or assessment of truth. A local search instance may
+send queries to remote engines and maintain logs.
+
+Use `web-read URL` for a single direct HTTPS request. Headers and text are
+validated; only UTF-8 or ASCII text/plain or text/html are supported.
+There is no redirect following, credentials, cookies, proxy inference,
+execution or loading of subresources. Both search and page retrieval bound
+the response body to 512 KiB. Socket timeouts and a between-read time budget
+(1–120 seconds, default 30) are not a hard DNS/header deadline. HTTPS uses
+normal certificate and hostname validation. These are user-selected network
+targets, not an SSRF sandbox for automated model-selected URLs.
+
+The HTML parser removes common script/style/hidden blocks and extracts
+text without rendering CSS or executing scripts; malformed markup,
+navigation, hidden or unrelated text may still appear. The text excerpt
+is capped at 6000 characters; truncation is flagged. No PDF, binary, image
+or dynamic browser support, no web cache. Text is escaped for terminal
+display. Source text is untrusted, including possible prompt injection.
+
+`web-summary URL --profile NAME --question "..." ` fetches the page before
+showing the endpoint, model, exact extracted excerpt and user question.
+The source request has already occurred at preview time. Only after exact
+SEND approval is the excerpt/question sent to the selected AI endpoint;
+source labels identify the excerpt as [1]. The selected URL (including its
+query parameters) is shown locally but is not sent as model metadata;
+content itself could still contain URLs, personal information or secrets.
+Never put credentials in a URL or share sensitive source text without
+review. Model output is text-only, escaped, and may cite [1] incorrectly
+or hallucinate. MOXYSHELL prints the actual retrieved source link
+independently of the model. No answer verification, autonomous tool calls,
+result uploads to other endpoints or ongoing conversation is performed.
+
 ## Local AI
 
 Start Ollama separately, then discover the model IDs advertised by the server:

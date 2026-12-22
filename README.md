@@ -229,6 +229,30 @@ There is no automatic executable discovery, AI call, upload or process
 termination. See [measurement details](docs/NATIVE_AI.md#live-system-monitor)
 for limitations, including container/processor group scope and GPU support.
 
+## Web search, source reading and AI summaries (unreleased development)
+
+```bash
+python -m moxyshell web-search "Python virtual environments" --endpoint http://127.0.0.1:8888
+python -m moxyshell web-read "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE"
+python -m moxyshell web-summary "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE" --profile coder --question "Summarize this license."
+```
+
+Search requires a separately running SearXNG-compatible instance with
+JSON search enabled, at an explicitly chosen HTTPS or literal loopback HTTP
+origin. The search query is sent to that instance, which may forward it to
+external engines. No search provider is installed or configured automatically.
+Results are unverified and never automatically opened.
+
+Page reading retrieves one explicitly selected HTTPS URL, with a 512 KiB
+response limit and 6000-character text excerpt. Only UTF-8/ASCII HTML and
+plain text are supported; no redirects, JavaScript, images, cookies or
+automatic link traversal. AI summaries require exact SEND approval of the
+question and extracted text. The source link is recorded in the local
+output; the model receives only the excerpt and question (not URL metadata).
+Summaries can still be incomplete, misleading or wrong and are not
+independent fact checks. See [web information details](docs/NATIVE_AI.md#web-search-and-source-reading)
+for privacy and protocol limits.
+
 ## Native mode and AI (unreleased development)
 
 Discover available models with `moxyshell ai-models`, then use
@@ -517,8 +541,8 @@ for limits and remaining hardening work.
 | Increment | Scope | Status |
 | --- | --- | --- |
 | M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Windows live HTTPS and four-job CI passed on PR #32 |
-| M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Implemented on feature branch; candidate CI/live GPU validation pending |
-| M4.3 | Explicit web retrieval and source-aware AI summaries | Planned |
+| M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Windows/RTX 4050 live probes and four-job CI passed on PR #33 |
+| M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Implemented on feature branch; live endpoints and candidate CI pending |
 | M4.4 | Approved AI system information tools | Planned |
 | M4.5 | Scoped coding assistance and reviewable file changes | Planned |
 | M4.6 | Approval-controlled automation | Planned |
