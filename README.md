@@ -34,10 +34,39 @@ The released v0.1.0 is a virtual terminal. Current development adds an
 explicit native mode that hands control to the operating system's shell,
 plus an opt-in text-only AI gateway. Virtual mode remains the default.
 
+For authorized system administration, opt in explicitly:
+
+```bash
+python -m moxyshell --root
+```
+
+Windows requests normal UAC elevation for a separate system PowerShell window
+(starting in the Windows system directory); Linux/macOS request a root Bash/Zsh
+session using `sudo` and its configured policy. Already elevated sessions
+can hand off directly. Denial is not bypassed, no arbitrary command arguments
+are accepted, and AI tools gain no automatic privileges. This mode is
+destructive-capable; type `exit` to leave. The implementation has automated
+regression coverage. Owner Windows 11 validation on `e3cc7c2` confirmed an
+elevated PowerShell token; Linux/macOS live elevation remains pending; all four PR #41 CI jobs passed.
+
 **Release status:** v0.1.0 Alpha is the published release. This branch
 prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
 production-ready release. See the [development stages](#development-roadmap)
 and [release gates](docs/PRODUCTION_READINESS.md).
+
+## Validated development milestones
+
+These are development checkpoints, not a new published release or a
+production-readiness claim. See the [full release gates](docs/PRODUCTION_READINESS.md).
+
+| Milestone | Verified evidence |
+| --- | --- |
+| Web extraction and recovery | [PR #37](https://github.com/teldigi5-wq/MOXYSHELL/pull/37): Windows 1,186 tests discovered (6 skipped), four hosted CI jobs passed; navigation noise reduced and crawl failure reasons reported |
+| Secure same-origin redirects | [PR #38](https://github.com/teldigi5-wq/MOXYSHELL/pull/38): Windows 1,196 tests discovered (6 skipped), four hosted CI jobs passed, five Python.org pages indexed with zero failures |
+| Simplified search experience | [PR #39](https://github.com/teldigi5-wq/MOXYSHELL/pull/39): Windows 1,207 tests discovered (6 skipped), four hosted CI jobs passed, default Wikipedia, managed crawl and offline search verified |
+| Lean CLI startup | [PR #40](https://github.com/teldigi5-wq/MOXYSHELL/pull/40): Windows 1,210 tests discovered (6 skipped), all four CI jobs passed |
+| Offline FTS5 and native root mode | [PR #41](https://github.com/teldigi5-wq/MOXYSHELL/pull/41): Windows 1,225 tests discovered (6 skipped), all four CI jobs passed, live offline search and Administrator token verified |
+| Selectable native shells | [PR #42](https://github.com/teldigi5-wq/MOXYSHELL/pull/42): Windows 1,234 tests discovered (6 skipped), all four CI jobs passed; live CMD and Windows PowerShell verified |
 
 ## Features
 
@@ -229,7 +258,119 @@ There is no automatic executable discovery, AI call, upload or process
 termination. See [measurement details](docs/NATIVE_AI.md#live-system-monitor)
 for limitations, including container/processor group scope and GPU support.
 
+## Web search, source reading and AI summaries (unreleased development)
+
+```bash
+python -m moxyshell web-search "Python programming language"
+python -m moxyshell web-search "Python virtual environments" --endpoint http://127.0.0.1:8888
+python -m moxyshell web-read "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE"
+python -m moxyshell web-summary "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE" --profile coder --question "Summarize this license."
+```
+
+The default Wikipedia provider queries the official English Wikipedia API
+(no API key or local service); it searches encyclopedia articles, not the
+general web. Queries go to Wikimedia and results are unverified. General
+web search requires a separately running SearXNG-compatible instance with
+JSON search enabled, at an explicitly chosen HTTPS or literal loopback HTTP
+origin. The search query is sent to that instance, which may forward it to
+external engines. No search provider is installed or configured automatically.
+Results are unverified and never automatically opened. An explicit --provider
+wikipedia still works; supplying --endpoint selects SearXNG unless a provider
+is explicitly chosen. MOXYSHELL has no daily query quota or mandatory API fee,
+but network costs and upstream service rate limits and availability still apply.
+
+Page reading retrieves one explicitly selected HTTPS URL, with a 512 KiB
+response limit and 6000-character text excerpt. Only UTF-8/ASCII HTML and
+plain text are supported; no redirects, JavaScript, images, cookies or
+automatic link traversal. AI summaries require exact SEND approval of the
+question and extracted text. The source link is recorded in the local
+output; the model receives only the excerpt and question (not URL metadata).
+Summaries can still be incomplete, misleading or wrong and are not
+independent fact checks. See [web information details](docs/NATIVE_AI.md#web-search-and-source-reading)
+for privacy and protocol limits.
+
+## Native web crawler and offline search (unreleased development)
+
+```bash
+python -m moxyshell web-crawl www.python.org
+python -m moxyshell search-local "Python documentation"
+# Optional: search all managed indexes
+python -m moxyshell search-local "Python documentation" --all
+```
+
+The crawler retrieves link-discovered public HTTPS text from one selected
+origin (up to 20 attempted pages, depth 0–2) and writes a new, bounded
+JSON text index. Without --output, indexes are saved under the user's
+`~/.moxyshell/web-indexes` directory; without --index, search uses the newest
+managed filename and displays its path. For explicit paths, both old options
+remain supported. Offline search ranks keyword matches in that file without
+an API key, model, search service or network connection. It is not a global
+web search engine. With `--all`, validated managed indexes are searched together,
+keeping the latest retrieval timestamp per URL, with deterministic filename
+selection when timestamps tie (not a guarantee of chronological order). An
+in-memory SQLite FTS5 candidate filter
+is used when available, with an exact Python fallback. The JSON files remain
+the only persistent indexes; persistent FTS caching and speed measurements
+are still planned. The separate SearXNG integration is optional.
+Crawls require a readable robots.txt policy for the MOXYSHELL user agent and may be refused
+by sites or by the conservative policy. Content requests may follow up to three
+same-origin HTTPS redirects under a shared time budget; robots.txt redirects,
+scripts, cookies, query URLs, cross-origin crawling and automatic AI sharing
+remain unsupported. Indexes contain untrusted source excerpts and URLs; use a trusted local output directory.
+See [native web engine](docs/WEB_ENGINE.md) for actual limits and future plans.
+
+### Startup performance (development)
+
+Non-interactive commands defer loading the virtual shell and unrelated command
+services until selected. A paired local benchmark against revision `88e84d1`
+on the same five-page index measured a median fresh-process CLI lookup of
+357.7 ms before and 297.7 ms after (nine samples per revision, one warm-up
+excluded, alternating order, Windows Python 3.12, UTF-8). This is a 16.8%
+reduction for this workload; machine load, Python startup, index size and
+providers affect latency. This is not a network-search speed guarantee.
+Owner Windows validation at `528ee96`: 1,210 tests discovered, 6 skipped;
+version, live Wikipedia and offline lookup passed. PR #40 CI run
+51037730673 completed successfully.
+
 ## Native mode and AI (unreleased development)
+
+Run `python -m moxyshell --native` from an interactive terminal to hand off
+to the real OS shell (Windows PowerShell, Bash on Linux, Zsh on macOS,
+with POSIX sh fallback). Commands act on real files, devices and processes
+with the current OS user permissions, inherited working directory and console
+I/O. No automatic elevation or AI authorization is granted. Virtual mode
+remains the default unless the user explicitly configures native mode.
+
+```powershell
+python -m moxyshell --native --shell cmd
+python -m moxyshell --native --shell pwsh --profiles
+```
+
+`--shell` chooses an installed shell by name; the platform default is `auto`.
+Windows auto mode prefers Windows PowerShell and falls back to system CMD
+only if PowerShell is unavailable. Linux prefers Bash and macOS prefers Zsh;
+each searches known executable directories before falling back to POSIX sh.
+PowerShell 7 in standard MSI locations on Windows, or known system locations
+on Unix, can be selected explicitly where installed. Explicit unavailable
+selections fail instead of falling back. `--profiles` allows normal startup settings (including CMD AutoRun),
+subject to the shell's execution policies. It is off by default where the
+shell supports suppression. Use only trusted startup scripts.
+
+Optional current-session defaults in PowerShell:
+
+```powershell
+$env:MOXYSHELL_DEFAULT_MODE = "native"
+$env:MOXYSHELL_NATIVE_SHELL = "powershell"
+python -m moxyshell
+```
+
+`--virtual` overrides the mode preference; `--shell` overrides the native
+shell preference. Remove those environment variables to restore defaults.
+Neither preference affects subcommands or grants root access. Windows CMD and
+PowerShell live launch were verified on 83d4ec6 and all four PR #42 CI jobs
+passed. PowerShell 7, POSIX interactive shells and opt-in profile behavior
+still require live validation. Auto-discovery fallback refinements require
+validation on the next candidate.
 
 Discover available models with `moxyshell ai-models`, then use
 `moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a
@@ -517,8 +658,11 @@ for limits and remaining hardening work.
 | Increment | Scope | Status |
 | --- | --- | --- |
 | M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Windows live HTTPS and four-job CI passed on PR #32 |
-| M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Implemented on feature branch; candidate CI/live GPU validation pending |
-| M4.3 | Explicit web retrieval and source-aware AI summaries | Planned |
+| M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Windows/RTX 4050 live probes and four-job CI passed on PR #33 |
+| M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Public HTTPS and local AI summary verified; SearXNG port unreachable in owner test; live search pending |
+| M4.3a | Native bounded crawl and offline keyword index | Windows live crawl and offline search verified on 59f37af; hosted CI verification pending |
+| M4.3b | Keyless Wikipedia search and improved offline relevance; additional providers, extraction and health checks | First adapter implemented; live verification pending |
+| M4.3c | Multi-source AI research with reviewed source sharing | Planned |
 | M4.4 | Approved AI system information tools | Planned |
 | M4.5 | Scoped coding assistance and reviewable file changes | Planned |
 | M4.6 | Approval-controlled automation | Planned |

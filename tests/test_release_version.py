@@ -36,7 +36,7 @@ class ReleaseVersionTests(unittest.TestCase):
 
     def test_cli_version_exits_without_launching_shell(self):
         output = io.StringIO()
-        with patch("moxyshell.cli.MoxyShell") as shell, redirect_stdout(output):
+        with patch("moxyshell.core.shell.MoxyShell") as shell, redirect_stdout(output):
             with self.assertRaises(SystemExit) as exit_info:
                 cli.main(["--version"])
             self.assertEqual(exit_info.exception.code, 0)
