@@ -117,7 +117,10 @@ for user-selected origins. A POST to /search sends q, format=json and
 categories=general. Up to ten unique direct HTTPS results are displayed
 with title and short snippet. No automatic result opening, ranking guarantee,
 freshness guarantee or assessment of truth. A local search instance may
-send queries to remote engines and maintain logs.
+send queries to remote engines and maintain logs. Connection refusal,
+timeouts, DNS, TLS and invalid/undecodable HTTP responses are reported
+separately without echoing network exception details. If loopback search
+fails, check the configured service is running and JSON search is enabled.
 
 Use `web-read URL` for a single direct HTTPS request. Headers and text are
 validated; only UTF-8 or ASCII text/plain or text/html are supported.

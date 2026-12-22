@@ -1,6 +1,9 @@
 """Transport, source extraction, search parsing and explicit AI sharing."""
+import http.client
 import io
 import json
+import socket
+import ssl
 import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -92,6 +95,31 @@ class WebTests(unittest.TestCase):
             factory.assert_not_called()
             factory.return_value.getresponse.return_value = Response()
             with patch.object(w.time, "monotonic", side_effect=[0, 31]), self.assertRaisesRegex(w.WebError, "budget"):
+                w.read_page(URL)
+
+    def test_transport_error_categories_do_not_expose_details(self):
+        secret = "secret-url-or-credential"
+        for error, expected in (
+            (ConnectionRefusedError(secret), "Connection refused"),
+            (TimeoutError(secret), "timed out"),
+            (socket.gaierror(secret), "hostname resolution"),
+            (ssl.SSLCertVerificationError(secret), "certificate or hostname"),
+            (ssl.SSLError(secret), "TLS connection"),
+            (http.client.RemoteDisconnected(secret), "HTTP response"),
+            (ConnectionResetError(secret), "connection was interrupted"),
+            (OSError(secret), "endpoint accessibility"),
+        ):
+            with self.subTest(error=type(error)), patch.object(w.http.client, "HTTPConnection") as factory:
+                factory.return_value.request.side_effect = error
+                with self.assertRaisesRegex(w.WebError, expected) as caught:
+                    w.search("query", "http://127.0.0.1:8888")
+                self.assertNotIn(secret, str(caught.exception))
+                factory.return_value.close.assert_called_once()
+
+    def test_decode_error_is_distinct(self):
+        with patch.object(w.http.client, "HTTPSConnection") as factory:
+            factory.return_value.getresponse.return_value = Response(b"\xff")
+            with self.assertRaisesRegex(w.WebError, "text decoding"):
                 w.read_page(URL)
 
     def test_search_endpoint_validation(self):

@@ -542,7 +542,7 @@ for limits and remaining hardening work.
 | --- | --- | --- |
 | M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Windows live HTTPS and four-job CI passed on PR #32 |
 | M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Windows/RTX 4050 live probes and four-job CI passed on PR #33 |
-| M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Implemented on feature branch; live endpoints and candidate CI pending |
+| M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Public HTTPS and local AI summary verified; base CI passed; live search pending |
 | M4.4 | Approved AI system information tools | Planned |
 | M4.5 | Scoped coding assistance and reviewable file changes | Planned |
 | M4.6 | Approval-controlled automation | Planned |

@@ -37,7 +37,11 @@ recorded for the candidate commit.
 - M4.3: explicit SearXNG-compatible search, bounded HTTPS text source reading
   and approval-controlled summaries. Verify live search on configured
   instance, page retrieval, AI excerpt sharing/cancellation and non-execution
-  of untrusted source content. Source attribution is not fact checking.
+  of untrusted source content. Owner verified a public HTTPS source and
+  local Qwen summary with explicit approval at 6c9ef4a; all four CI jobs
+  passed in run 50973369175. Live search remains pending due to an
+  unresolved local endpoint/transport error. Source attribution is not
+  fact checking.
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.

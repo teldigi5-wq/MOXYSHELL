@@ -4,6 +4,8 @@ import ipaddress
 import json
 import math
 import re
+import socket
+import ssl
 import time
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -123,8 +125,24 @@ def _request(scheme, host, port, target, *, accept, timeout, body=None):
             return media, bytes(data).decode(charset)
     except WebError:
         raise
-    except (OSError, http.client.HTTPException, UnicodeError, ValueError, OverflowError):
-        raise WebError("Web request or response decoding failed") from None
+    except ConnectionRefusedError:
+        raise WebError("Connection refused; verify the endpoint is running and listening on the selected port") from None
+    except TimeoutError:
+        raise WebError("Web connection or socket read timed out") from None
+    except socket.gaierror:
+        raise WebError("Web endpoint hostname resolution failed") from None
+    except ssl.SSLCertVerificationError:
+        raise WebError("HTTPS certificate or hostname verification failed") from None
+    except ssl.SSLError:
+        raise WebError("HTTPS TLS connection failed") from None
+    except http.client.HTTPException:
+        raise WebError("Web endpoint returned an invalid or interrupted HTTP response") from None
+    except ConnectionError:
+        raise WebError("Web connection was interrupted") from None
+    except UnicodeError:
+        raise WebError("Web response text decoding failed; expected UTF-8 or ASCII") from None
+    except (OSError, ValueError, OverflowError):
+        raise WebError("Web request failed; verify endpoint accessibility and protocol") from None
     finally:
         if conn is not None:
             try:
