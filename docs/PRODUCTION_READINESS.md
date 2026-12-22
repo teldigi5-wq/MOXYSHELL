@@ -75,12 +75,12 @@ recorded for the candidate commit.
     completed successfully.
   - Multi-index offline search: first bounded in-memory FTS5 increment with
     exact Python fallback and JSON source validation. Persistent acceleration
-    and performance measurements remain future work; owner and hosted CI
-    validation of this increment are pending. Owner Windows 11 at e3cc7c2
+    and performance measurements remain future work. Owner Windows 11 at e3cc7c2
     confirmed a live SQLite FTS5 search of one index (five pages); the full
     suite exposed a timing-dependent test when mocked crawls shared the same
     clock timestamp. Controlled timestamps and explicit tie coverage remove
-    the test assumption; repeat full Windows validation before merging.
+    the test assumption. Owner confirmed f7108be: 1,225 discovered / 6 skipped,
+    all remaining tests passed. PR #41 all four CI jobs passed (run 51042831645).
 - M4.3c: multi-source AI research with source-sharing approval and citation
   validation; no automatic execution of retrieved instructions.
 - Native root/administrator mode: explicit interactive `--root` through
@@ -90,12 +90,16 @@ recorded for the candidate commit.
   privilege-changing calls and read-only Windows probes check API availability.
   Owner Windows 11 validation at e3cc7c2 confirmed a real Administrator
   PowerShell token. Cancellation and Linux/macOS live checks remain pending.
-- Native-shell usability milestone: configurable choice of trusted installed
-  shells (PowerShell, pwsh, cmd, Bash and Zsh where supported), opt-in normal
-  profile loading and native default preference. Preserve real user permissions,
-  working directory, environment, terminal signals and exit codes. Test native
-  shell handoff on Windows, Linux and macOS; AI actions still require their
-  separate approval controls.
+- Native-shell usability increment: selectable installed shells from known OS
+  locations, explicit normal profile loading and optional environment-based
+  native default preference. Explicit selections fail closed when unavailable;
+  root remains separate with fixed executables. Thirty-two focused native/root
+  tests passed in local Windows staging, including real read-only known-folder
+  discovery; Windows PowerShell and CMD paths resolved, standard MSI pwsh was
+  not installed. Live selected-shell/profile behavior and hosted CI remain
+  pending. Preserve working directory, environment, signals and exit codes;
+  measure performance and test terminal compatibility across operating systems.
+  AI actions still require their separate approval controls.
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.
@@ -220,7 +224,8 @@ Multi-operation commands are not general transactions.
 
 ## Native/AI initial development gate
 
-- Default launch remains virtual; real shell requires explicit `--native`.
+- Default launch remains virtual; native mode requires `--native` or an explicit
+  user-configured `MOXYSHELL_DEFAULT_MODE=native` environment preference.
 - Native mode requires interactive input and output and warns of real changes.
 - AI requests require an explicit CLI invocation and send only the chosen prompt.
 - No redirects, automatic proxy configuration, tool execution or stored credentials.

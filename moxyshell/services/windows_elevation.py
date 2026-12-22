@@ -3,6 +3,7 @@ import ctypes
 import subprocess
 from ctypes import wintypes
 from pathlib import Path
+from uuid import UUID
 
 
 class _ShellExecuteInfo(ctypes.Structure):
@@ -33,6 +34,47 @@ def system_directory():
     if not 0 < size < len(buffer):
         raise OSError("Could not resolve Windows system directory")
     return buffer.value
+
+
+def program_files_directories():
+    """Resolve OS-known Program Files directories without trusting environment values."""
+    shell = _dll("shell32.dll")
+    ole = _dll("ole32.dll")
+    initialize = ole.CoInitializeEx
+    initialize.argtypes = (ctypes.c_void_p, wintypes.DWORD)
+    initialize.restype = ctypes.c_long
+    uninitialize = ole.CoUninitialize
+    uninitialize.argtypes = ()
+    uninitialize.restype = None
+    get_path = shell.SHGetKnownFolderPath
+    get_path.argtypes = (ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE,
+                         ctypes.POINTER(ctypes.c_void_p))
+    get_path.restype = ctypes.c_long
+    free = ole.CoTaskMemFree
+    free.argtypes = (ctypes.c_void_p,)
+    free.restype = None
+    status = initialize(None, 0x2 | 0x4)
+    if status not in (0, 1, -2147417850):  # RPC_E_CHANGED_MODE: already initialized.
+        raise OSError("Could not initialize Windows known-folder discovery")
+    directories = []
+    try:
+        for identifier in ("905e63b6-c1bf-494e-b29c-65b732d3d21a",  # ProgramFiles
+                           "6d809377-6af0-444b-8957-a3773f02200e",  # ProgramFilesX64
+                           "7c5a40ef-a0fb-4bfc-874a-c0f2e0b9fa8e"):  # ProgramFilesX86
+            guid = (ctypes.c_uint32 * 4).from_buffer_copy(UUID(identifier).bytes_le)
+            pointer = ctypes.c_void_p()
+            try:
+                if get_path(ctypes.byref(guid), 0, None, ctypes.byref(pointer)) == 0 and pointer.value:
+                    path = ctypes.wstring_at(pointer.value)
+                    if Path(path).is_absolute() and path not in directories:
+                        directories.append(path)
+            finally:
+                if pointer.value:
+                    free(pointer)
+    finally:
+        if status in (0, 1):
+            uninitialize()
+    return tuple(directories)
 
 
 def is_administrator():
