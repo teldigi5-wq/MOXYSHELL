@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from moxyshell import cli
-from moxyshell.services import native
+from moxyshell.services import native, windows_elevation
 
 
 class NativeEngineTests(unittest.TestCase):
@@ -18,26 +18,26 @@ class NativeEngineTests(unittest.TestCase):
             path = Path(tmp) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
             path.parent.mkdir(parents=True)
             path.touch()
-            with patch.dict(os.environ, {"SystemRoot": tmp}):
+            with patch.object(windows_elevation, "system_directory", return_value=str(Path(tmp) / "System32")), patch.dict(os.environ, {"SystemRoot": "untrusted"}):
                 shell = native.resolve_native_shell("win32")
             self.assertEqual(shell.argv, (str(path), "-NoLogo", "-NoProfile"))
 
     def test_windows_rejects_relative_system_root(self):
-        with patch.dict(os.environ, {"SystemRoot": "relative"}):
+        with patch.object(windows_elevation, "system_directory", return_value="relative"):
             with self.assertRaises(OSError):
                 native.resolve_native_shell("win32")
 
     def test_linux_prefers_bash(self):
-        with patch("os.access", return_value=True):
+        with patch("os.path.isfile", return_value=True), patch("os.access", return_value=True):
             self.assertEqual(native.resolve_native_shell("linux").argv,
                              ("/bin/bash", "--noprofile", "--norc", "-i"))
 
     def test_linux_fallback(self):
-        with patch("os.access", side_effect=(False, True)):
+        with patch("os.path.isfile", side_effect=lambda path: path == "/bin/sh"), patch("os.access", return_value=True):
             self.assertEqual(native.resolve_native_shell("linux").argv, ("/bin/sh", "-i"))
 
     def test_macos_prefers_zsh(self):
-        with patch("os.access", return_value=True):
+        with patch("os.path.isfile", return_value=True), patch("os.access", return_value=True):
             self.assertEqual(native.resolve_native_shell("darwin").argv, ("/bin/zsh", "-f", "-i"))
 
     def test_unsupported_platform(self):
@@ -60,7 +60,7 @@ class NativeEngineTests(unittest.TestCase):
         popen.assert_called_once_with(shell.argv, shell=False)
 
     def test_default_mode_still_virtual(self):
-        with patch.object(cli, "MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
+        with patch.dict(os.environ, {"MOXYSHELL_DEFAULT_MODE": "virtual"}), patch("moxyshell.core.shell.MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
             self.assertEqual(cli.main([]), 0)
             virtual.return_value.run.assert_called_once()
             launch.assert_not_called()
@@ -80,8 +80,8 @@ class NativeEngineTests(unittest.TestCase):
                     patch.object(native, "interactive_terminal", return_value=True),
                     patch.object(native, "resolve_native_shell", return_value=shell),
                     patch.object(native, "launch_native", return_value=0),
-                    patch.object(cli, "MoxyShell") as virtual,
-                    patch.object(cli.TerminalRenderer, "terminal_width", return_value=columns),
+                    patch("moxyshell.core.shell.MoxyShell") as virtual,
+                    patch("moxyshell.ui.terminal.TerminalRenderer.terminal_width", return_value=columns),
                     redirect_stdout(output),
                 ):
                     self.assertEqual(cli.main(["--native"]), 0)

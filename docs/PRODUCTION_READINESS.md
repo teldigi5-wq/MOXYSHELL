@@ -3,7 +3,144 @@
 The public v0.1.0 release is an alpha virtual terminal, not an operating
 system shell or a security sandbox for arbitrary code. This roadmap defines
 the work needed before describing a later release as stable for its intended
-scope: educational and offline virtual-shell productivity.
+scope: educational and offline virtual-shell productivity plus explicit
+native shell handoff and approval-controlled AI assistance.
+
+## Milestones and acceptance
+
+| Stage | Status | Exit evidence |
+| --- | --- | --- |
+| M1 — Alpha | Published | v0.1.0 historical six-job CI and installed wheel |
+| M2 — Post-alpha features | Integrated | PR #30, main commit e44a6f8, four-job CI run 50967536995; local Windows 1094 passed / 6 skipped |
+| M3 — Hardening | Integrated baseline | Regression coverage for resource, display, numerical and state boundaries; residual risks remain |
+| M4 — Beta 1 | In preparation | Candidate CI, artifact and upgrade checks, independent security review, measured reliability and documented support limits |
+| M5 — Release candidate | Planned | Beta feedback triaged, high-severity blockers resolved, compatibility and recovery evidence, reproducible release process |
+| M6 — Stable | Planned | Reviewed support/compatibility policy, platform-specific acceptance, signed or otherwise authenticated release evidence and owner approval |
+
+Do not infer completion percentages or production readiness from the number
+of tests. Mark a gate complete only when the corresponding evidence is
+recorded for the candidate commit.
+
+### M4 incremental work
+
+- M4.1: explicit real HTTPS download; verify transport framing, size bounds,
+  expected hash mismatch, cancellation and destination collision handling,
+  plus actual HTTPS transfer and Windows/Ubuntu CI. Owner verified a
+  checksum-matched 1082-byte GitHub transfer on Windows at 37bda24;
+  all four CI jobs passed in run 50971280966. No AI execution.
+- M4.2: read-only host metrics (Windows/Linux CPU, RAM and optional
+  processes, selected filesystem, explicit NVIDIA utility). Require
+  actual host probes on both platforms and live NVIDIA verification on
+  supported hardware; report unsupported data as unavailable. Owner
+  verified Windows, process listing and RTX 4050 GPU/VRAM at be7a25b;
+  all four CI jobs passed in run 50972229700.
+- M4.3: explicit SearXNG-compatible search, bounded HTTPS text source reading
+  and approval-controlled summaries. Verify live search on configured
+  instance, page retrieval, AI excerpt sharing/cancellation and non-execution
+  of untrusted source content. Owner verified a public HTTPS source and
+  local Qwen summary with explicit approval at 6c9ef4a; all four CI jobs
+  passed in run 50973369175. Live search remains pending due to an
+  unreachable local port 8888 (owner TCP and independent HTTP checks failed). Source attribution is not
+  fact checking.
+- M4.3a: native single-origin crawl and bounded local JSON text index.
+  Require deterministic network-policy, file safety and offline query tests,
+  a live permitted HTTPS crawl, Windows/Ubuntu CI and artifact validation.
+  Owner verified the initial Windows regression suite (1172 discovered,
+  6 skipped); live crawl found an overbroad robots group restriction and no
+  index was created. Group selection and missing-index diagnostics were
+  corrected. Owner verified 59f37af on Windows: 1176 discovered, 6 skipped;
+  4 real Python.org pages indexed from 5 attempts (1 failed, 0 blocked),
+  and offline search returned cached source links. A later hardened crawl
+  identified the previously failed Python.org PSF page as HTTP 301.
+  No API fee, but network and storage costs remain; this is not global search.
+- M4.3b: first keyless Wikipedia provider and improved offline keyword
+  relevance; require live API verification and CI. Additional named search
+  providers, explicit credentials/quotas, caching, health checks and richer
+  extraction remain planned.
+  - PR #37: extraction and crawl recovery hardening; owner Windows 1,186
+    discovered / 6 skipped, all four CI jobs passed (run 51028494832).
+  - PR #38: bounded same-origin redirect handling; owner Windows 1,196
+    discovered / 6 skipped, five live pages indexed with no failures, all
+    four CI jobs passed (run 51032118709).
+  - PR #39: default keyless Wikipedia, optional managed local indexes;
+    owner Windows 1,207 discovered / 6 skipped, live default search, crawl
+    and offline index lookup passed; all four CI jobs passed (run 51035535368).
+  - Next performance increment: defer virtual-shell and unrelated service
+    imports for non-interactive commands. Paired local benchmark with a
+    five-page index: nine samples per revision after warm-up; median
+    fresh-process search 357.7 ms at 88e84d1 versus 297.7 ms candidate.
+    These are local measurements, not online latency or a release gate.
+    Owner Windows validation at 528ee96: 1,210 discovered / 6 skipped;
+    version, Wikipedia and offline lookup passed. PR #40 CI run 51037730673
+    completed successfully.
+  - Multi-index offline search: first bounded in-memory FTS5 increment with
+    exact Python fallback and JSON source validation. Persistent acceleration
+    and performance measurements remain future work. Owner Windows 11 at e3cc7c2
+    confirmed a live SQLite FTS5 search of one index (five pages); the full
+    suite exposed a timing-dependent test when mocked crawls shared the same
+    clock timestamp. Controlled timestamps and explicit tie coverage remove
+    the test assumption. Owner confirmed f7108be: 1,225 discovered / 6 skipped,
+    all remaining tests passed. PR #41 all four CI jobs passed (run 51042831645).
+- M4.3c: multi-source AI research with source-sharing approval and citation
+  validation; no automatic execution of retrieved instructions.
+- Native root/administrator mode: explicit interactive `--root` through
+  Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
+  Root shell uses fixed system executables and OS authorization. Verify actual
+  elevation and denied/cancelled sessions on each OS; automated tests mock
+  privilege-changing calls and read-only Windows probes check API availability.
+  Owner Windows 11 validation at e3cc7c2 confirmed a real Administrator
+  PowerShell token. Cancellation and Linux/macOS live checks remain pending.
+- Native-shell usability increment: selectable installed shells from known OS
+  locations, explicit normal profile loading and optional environment-based
+  native default preference. Explicit selections fail closed when unavailable;
+  root remains separate with fixed executables. Thirty-two focused native/root
+  tests passed in local Windows staging, including real read-only known-folder
+  discovery; Windows PowerShell and CMD paths resolved, standard MSI pwsh was
+  not installed. Owner Windows 11 at 83d4ec6: 1,234 tests discovered, 6 skipped,
+  no failures; live CMD and Windows PowerShell launch/exit verified, unavailable
+  PowerShell 7 reported correctly. PR #42 all four CI jobs passed
+  (run 51045209783). Auto shell
+  discovery follow-up checks known system paths before fallback, prefers
+  Windows PowerShell over CMD and preserves explicit choices without fallback.
+  Live profile behavior and Linux/macOS sessions remain pending. Preserve working directory, environment, signals and exit codes;
+  measure performance and test terminal compatibility across operating systems.
+  AI actions still require their separate approval controls.
+- M4.4–M4.7: scoped AI tools, approval-controlled
+  automation, and release-quality security/reliability evidence. Each
+  requires its own review and acceptance.
+
+The Windows upgrade from the published v0.1.0 wheel to 7c6daac was confirmed
+by the owner: the original file, alias and snapshot SHA-256 survived.
+Repeat the upgrade verification against the final candidate.
+
+### Beta release evidence
+
+| Gate | Required acceptance |
+| --- | --- |
+| Packaging | Single version 0.2.0b1, correct metadata, zero runtime dependencies, verified wheel and sdist |
+| CI | All four automatic jobs green for the same candidate commit; clean wheel install and installed regression suite |
+| Upgrade | Install actual published alpha wheel in a disposable environment, create/save sample state, upgrade from verified beta wheel with no dependency downloads, load state and confirm original files and aliases survive; test clean installation separately |
+| Security | Independent review of endpoint handling, prompt/data boundaries, terminal escape handling, filesystem and state races, resource limits and build dependencies; document or resolve findings before release |
+| Reliability | Test normal exit, Ctrl+C, nonzero exit and native shell handoff across supported OSes; record repeated offline startup, interactive idle, and sustained workloads separately, with CPU/RAM and machine details |
+| Compatibility | macOS opt-in matrix before claiming current macOS support; other untested configurations explicitly identified |
+| Publication | Review notes, hashes and exact commit; owner approval before creating tags or publishing any artifact |
+
+### Upgrade verification procedure (pending)
+
+Use a disposable virtual environment and isolated temporary home, not a
+real user's workspace. Obtain the published alpha wheel from
+[its release](https://github.com/teldigi5-wq/MOXYSHELL/releases/tag/v0.1.0)
+and compare its SHA-256 against the published checksum. Build the candidate
+from a clean checkout and run `python -m moxyshell verify-dist --directory dist --source .`.
+Install the alpha wheel locally, create a virtual text file and alias, and
+save using the shell. Record the state file hash. Upgrade using
+`python -m pip install --no-index --no-deps --upgrade PATH_TO_BETA_WHEEL`.
+Confirm `moxyshell --version` prints 0.2.0b1, load the saved state, verify
+the contents and alias, and confirm loading did not alter the persisted
+snapshot. Re-save and reload in the beta if appropriate. Preserve evidence
+of the commands, results and exact artifact hashes. The release's original
+wheel must be used for this gate, not a newer development build wearing the
+0.1.0 version.
 
 ## Release gates
 
@@ -37,8 +174,8 @@ default Windows/Ubuntu matrix and perform clean wheel installation.
 macOS CI is temporarily opt-in because hosted runner jobs could not acquire
 runners. Treat macOS validation as deferred for current changes; before
 claiming macOS compatibility for a new release, run the full six-job matrix
-on the candidate with manual workflow dispatch and include_macos enabled. The current changes do not update the package
-version or publish a new release.
+on the candidate with manual workflow dispatch and include_macos enabled. Beta preparation changes the development package version only; it does not
+create a tag or publish a new release.
 
 For privacy, set `MOXYSHELL_HIDE_HOST_INFO=1` before launch to suppress
 startup host diagnostics. These values are read locally for the banner,
@@ -92,7 +229,8 @@ Multi-operation commands are not general transactions.
 
 ## Native/AI initial development gate
 
-- Default launch remains virtual; real shell requires explicit `--native`.
+- Default launch remains virtual; native mode requires `--native` or an explicit
+  user-configured `MOXYSHELL_DEFAULT_MODE=native` environment preference.
 - Native mode requires interactive input and output and warns of real changes.
 - AI requests require an explicit CLI invocation and send only the chosen prompt.
 - No redirects, automatic proxy configuration, tool execution or stored credentials.
@@ -177,18 +315,20 @@ The CLI `--version`, fresh virtual session, initial virtual version file,
 offline AI context and HTTP User-Agent use the declaration. The verifier
 reads the literal from the selected source without importing that source,
 checks the dynamic setuptools configuration and compares both archives and
-metadata against it. Currently the verifier requires canonical
-MAJOR.MINOR.PATCH versions, not prerelease or local version suffixes. The
+metadata against it. The verifier accepts a restricted canonical
+MAJOR.MINOR.PATCH format and optional a, b or rc suffix with a
+nonnegative integer (for example 0.2.0b1). Noncanonical spellings,
+local versions, development and post-release suffixes remain rejected. The
 installed-wheel check compares its metadata and CLI to the checkout.
 Restored virtual files are user data and are not automatically rewritten
 during upgrades. Existing version-1 snapshot schema and internal service
 versions are separate from the package version.
 
-The development branch still declares 0.1.0. This is not permission to
-replace the existing public v0.1.0 artifacts. Only change the declaration
-for an explicitly approved new release, rebuild into an empty distribution
-directory, verify, test clean installation and then tag the exact verified
-commit. Review release notes, public release links and README badges separately.
+The beta preparation branch declares 0.2.0b1. The existing public
+v0.1.0 artifacts remain unchanged. Build into an empty distribution
+directory, verify, test clean installation and upgrades, and obtain explicit
+owner approval before tagging the exact verified commit or publishing.
+Review release notes, public release links and README badges separately.
 
 
 ## Temporary CI runner policy

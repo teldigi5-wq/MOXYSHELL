@@ -15,13 +15,15 @@ from moxyshell.services import distribution_integrity as d
 
 
 class IntegrityTests(unittest.TestCase):
+    version = "0.1.0"
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name) / "source"
         self.dist = Path(temp.name) / "dist"
         self.dist.mkdir()
-        self.prefix = "moxyshell-0.1.0"
+        self.prefix = f"moxyshell-{self.version}"
         self.info = self.prefix + ".dist-info/"
         self.wheel = self.dist / (self.prefix + "-py3-none-any.whl")
         self.sdist = self.dist / (self.prefix + ".tar.gz")
@@ -34,9 +36,9 @@ class IntegrityTests(unittest.TestCase):
         (self.root / "pyproject.toml").write_text(
             '[project]\nname="moxyshell"\ndynamic=["version"]\n'
             '[tool.setuptools.dynamic]\nversion={attr="moxyshell.__version__"}\n')
-        (self.root / "moxyshell/__init__.py").write_text('__version__ = "0.1.0"\n')
+        (self.root / "moxyshell/__init__.py").write_text(f'__version__ = "{self.version}"\n')
         self.expected = d._source_files(self.root)
-        self.meta = b"Metadata-Version: 2.4\nName: moxyshell\nVersion: 0.1.0\nLicense-Expression: MIT\n\n"
+        self.meta = f"Metadata-Version: 2.4\nName: moxyshell\nVersion: {self.version}\nLicense-Expression: MIT\n\n".encode()
         self.entrypoint = b"[console_scripts]\nmoxyshell = moxyshell.cli:main\n"
         self.wheel_files = {p: data for p, data in self.expected.items() if p.startswith("moxyshell/")}
         self.wheel_files.update({self.info+"METADATA": self.meta,
@@ -79,7 +81,7 @@ class IntegrityTests(unittest.TestCase):
     def test_valid_pair_and_sha256(self):
         result = d.verify(self.dist, self.root)
         self.assertEqual(result["sha256"][self.wheel.name], hashlib.sha256(self.wheel.read_bytes()).hexdigest())
-        self.assertEqual(result["version"], "0.1.0")
+        self.assertEqual(result["version"], self.version)
 
     def test_tampered_record_digest(self):
         self.wheel_files["moxyshell/cli.py"] = b"changed"
@@ -151,3 +153,8 @@ class IntegrityTests(unittest.TestCase):
         self.wheel.unlink()
         with redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(args), 1)
+
+
+class BetaIntegrityTests(IntegrityTests):
+    """Apply the same integrity checks to prerelease artifacts."""
+    version = "0.2.0b1"

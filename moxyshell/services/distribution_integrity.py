@@ -157,9 +157,9 @@ def source_version(expected):
         and isinstance(node.value, ast.Constant) and type(node.value.value) is str
     ]
     require(len(assignments) == 1 and len(declarations) == 1
-            and re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)",
+            and re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:(?:a|b|rc)(0|[1-9][0-9]*))?",
                              declarations[0]),
-            "Expected a single literal MAJOR.MINOR.PATCH package version")
+            "Expected a single literal canonical MAJOR.MINOR.PATCH version with optional a/b/rc suffix")
     return declarations[0]
 
 

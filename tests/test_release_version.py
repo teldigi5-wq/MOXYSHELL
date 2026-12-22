@@ -36,7 +36,7 @@ class ReleaseVersionTests(unittest.TestCase):
 
     def test_cli_version_exits_without_launching_shell(self):
         output = io.StringIO()
-        with patch("moxyshell.cli.MoxyShell") as shell, redirect_stdout(output):
+        with patch("moxyshell.core.shell.MoxyShell") as shell, redirect_stdout(output):
             with self.assertRaises(SystemExit) as exit_info:
                 cli.main(["--version"])
             self.assertEqual(exit_info.exception.code, 0)
@@ -58,8 +58,13 @@ class ReleaseVersionTests(unittest.TestCase):
         with self.assertRaises(IntegrityError):
             self.extract(b'__version__ = "2.3.4"\n__version__ = "2.3.5"')
 
+    def test_canonical_prerelease_versions(self):
+        for version in ("0.2.0a1", "0.2.0b1", "0.2.0rc2", "1.0.0b0"):
+            with self.subTest(version=version):
+                self.assertEqual(self.extract(f'__version__ = "{version}"'.encode()), version)
+
     def test_noncanonical_versions_rejected(self):
-        for version in ("v1.2.3", "01.2.3", "1.2", "1.2.3rc1", "../1.2.3"):
+        for version in ("v1.2.3", "01.2.3", "1.2", "1.2.3b01", "1.2.3B1", "1.2.3-beta1", "1.2.3b", "1.2.3.dev1", "1.2.3+local", "1.2.3.post1", "../1.2.3"):
             with self.subTest(version=version):
                 with self.assertRaises(IntegrityError):
                     self.extract(f'__version__ = "{version}"'.encode())
