@@ -50,13 +50,27 @@ recorded for the candidate commit.
   index was created. Group selection and missing-index diagnostics were
   corrected. Owner verified 59f37af on Windows: 1176 discovered, 6 skipped;
   4 real Python.org pages indexed from 5 attempts (1 failed, 0 blocked),
-  and offline search returned cached source links. The unsuccessful page
-  cause is not established by that report.
+  and offline search returned cached source links. A later hardened crawl
+  identified the previously failed Python.org PSF page as HTTP 301.
   No API fee, but network and storage costs remain; this is not global search.
 - M4.3b: first keyless Wikipedia provider and improved offline keyword
   relevance; require live API verification and CI. Additional named search
   providers, explicit credentials/quotas, caching, health checks and richer
   extraction remain planned.
+  - PR #37: extraction and crawl recovery hardening; owner Windows 1,186
+    discovered / 6 skipped, all four CI jobs passed (run 51028494832).
+  - PR #38: bounded same-origin redirect handling; owner Windows 1,196
+    discovered / 6 skipped, five live pages indexed with no failures, all
+    four CI jobs passed (run 51032118709).
+  - PR #39: default keyless Wikipedia, optional managed local indexes;
+    owner Windows 1,207 discovered / 6 skipped, live default search, crawl
+    and offline index lookup passed; all four CI jobs passed (run 51035535368).
+  - Next performance increment: defer virtual-shell and unrelated service
+    imports for non-interactive commands. Paired local benchmark with a
+    five-page index: nine samples per revision after warm-up; median
+    fresh-process search 357.7 ms at 88e84d1 versus 297.7 ms candidate.
+    These are local measurements, not online latency or a release gate.
+    Candidate owner validation and hosted CI remain pending.
 - M4.3c: multi-source AI research with source-sharing approval and citation
   validation; no automatic execution of retrieved instructions.
 - M4.4–M4.7: scoped AI tools, approval-controlled

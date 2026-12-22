@@ -3,11 +3,9 @@ import json
 import sys
 
 from moxyshell import __version__
-from moxyshell.core.shell import MoxyShell
-from moxyshell.core.session import ShellSession
-from moxyshell.services import ai_gateway, native, ai_profiles, doctor, ai_conversation, ai_providers, ai_suggest, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise, benchmark
-from moxyshell.ui.banner import StartupBanner
-from moxyshell.ui.terminal import TerminalRenderer
+# Keep parser constants available, but defer command-only services and the
+# virtual terminal engine until the corresponding command is selected.
+from moxyshell.services import ai_gateway, native, ai_conversation, ai_providers, ai_suggest
 
 
 def main(argv=None):
@@ -125,6 +123,7 @@ def main(argv=None):
         parser.error("Use subcommands without a shell mode flag")
 
     if args.command == "ai-audit":
+        from moxyshell.services import ai_audit
         try:
             print(ai_audit.render(ai_audit.AuditStore().recent(args.limit)))
             return 0
@@ -222,6 +221,7 @@ def main(argv=None):
             return 1
 
     if args.command == "benchmark":
+        from moxyshell.services import benchmark
         try:
             data = benchmark.measure(args.samples)
             print(json.dumps(data, indent=2) if args.json else benchmark.render(data))
@@ -233,10 +233,12 @@ def main(argv=None):
             return 130
 
     if args.command == "doctor":
+        from moxyshell.services import doctor
         print(json.dumps(doctor.metrics(), indent=2) if args.json else doctor.report())
         return 0
 
     if args.command == "ai-profile":
+        from moxyshell.services import ai_profiles
         try:
             store = ai_profiles.ProfileStore()
             if args.profile_action == "add":
@@ -270,6 +272,7 @@ def main(argv=None):
             return 2
         if args.command == "ai-action" and args.directory is not None and args.workspace is None:
             parser.error("--directory requires --workspace")
+        from moxyshell.services import ai_profiles, ai_actions, ai_audit, workspace_scope, ai_create, ai_revise
         try:
             scope = None
             if args.command in ("ai-action", "ai-create", "ai-revise") and args.workspace is not None:
@@ -349,6 +352,9 @@ def main(argv=None):
         if not native.interactive_terminal():
             print("Native mode requires an interactive terminal.", file=sys.stderr)
             return 2
+        from moxyshell.core.session import ShellSession
+        from moxyshell.ui.banner import StartupBanner
+        from moxyshell.ui.terminal import TerminalRenderer
         try:
             shell = native.resolve_native_shell()
             print(StartupBanner.render(
@@ -359,6 +365,7 @@ def main(argv=None):
             print(f"Native shell unavailable: {error}", file=sys.stderr)
             return 1
 
+    from moxyshell.core.shell import MoxyShell
     MoxyShell().run()
     return 0
 
