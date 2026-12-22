@@ -138,6 +138,14 @@ class WebTests(unittest.TestCase):
                 factory.return_value.request.assert_called_once()
                 factory.return_value.close.assert_called_once()
 
+    def test_rate_limit_and_service_unavailable_are_actionable(self):
+        for status, message in ((429, "wait before retrying"), (503, "try again later")):
+            with self.subTest(status=status), patch.object(w.http.client, "HTTPSConnection") as factory:
+                factory.return_value.getresponse.return_value = Response(status=status)
+                with self.assertRaisesRegex(w.WebError, message):
+                    w.read_page(URL)
+                factory.return_value.request.assert_called_once()
+
     def test_incomplete_body(self):
         response = Response(length=False, extra=[("Content-Length", "10")])
         with patch.object(w.http.client, "HTTPSConnection") as factory:

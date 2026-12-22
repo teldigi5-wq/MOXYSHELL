@@ -280,8 +280,9 @@ search APIs and multi-source AI synthesis remain later increments. See
 
 The first named knowledge-search adapter (`services/web_search.py`) queries
 the official English Wikipedia Action API through the existing bounded HTTPS
-transport. The CLI selects this provider explicitly, rejects a custom endpoint
-for it, and never silently falls back to another provider. Parsed snippets are
+transport. The CLI defaults to this provider when no endpoint or explicit
+provider is supplied, rejects a custom endpoint for it, and never silently
+falls back to another provider. Parsed snippets are
 displayed as untrusted text, with generated Wikipedia article source links.
 Offline index ranking prioritizes distinct matching full words over repeated
 navigation labels and shows contextual snippets and term coverage. The JSON

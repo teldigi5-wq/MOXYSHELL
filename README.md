@@ -232,20 +232,23 @@ for limitations, including container/processor group scope and GPU support.
 ## Web search, source reading and AI summaries (unreleased development)
 
 ```bash
-python -m moxyshell web-search "Python programming language" --provider wikipedia
+python -m moxyshell web-search "Python programming language"
 python -m moxyshell web-search "Python virtual environments" --endpoint http://127.0.0.1:8888
 python -m moxyshell web-read "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE"
 python -m moxyshell web-summary "https://raw.githubusercontent.com/teldigi5-wq/MOXYSHELL/e44a6f8170f0519caa6bc9b417a495e259b61af8/LICENSE" --profile coder --question "Summarize this license."
 ```
 
-The optional Wikipedia provider queries the official English Wikipedia API
+The default Wikipedia provider queries the official English Wikipedia API
 (no API key or local service); it searches encyclopedia articles, not the
 general web. Queries go to Wikimedia and results are unverified. General
 web search requires a separately running SearXNG-compatible instance with
 JSON search enabled, at an explicitly chosen HTTPS or literal loopback HTTP
 origin. The search query is sent to that instance, which may forward it to
 external engines. No search provider is installed or configured automatically.
-Results are unverified and never automatically opened.
+Results are unverified and never automatically opened. An explicit --provider
+wikipedia still works; supplying --endpoint selects SearXNG unless a provider
+is explicitly chosen. MOXYSHELL has no daily query quota or mandatory API fee,
+but network costs and upstream service rate limits and availability still apply.
 
 Page reading retrieves one explicitly selected HTTPS URL, with a 512 KiB
 response limit and 6000-character text excerpt. Only UTF-8/ASCII HTML and
@@ -260,13 +263,16 @@ for privacy and protocol limits.
 ## Native web crawler and offline search (unreleased development)
 
 ```bash
-python -m moxyshell web-crawl "https://www.python.org/" --output python-index.json --max-pages 5 --depth 1
-python -m moxyshell search-local "Python documentation" --index python-index.json
+python -m moxyshell web-crawl www.python.org
+python -m moxyshell search-local "Python documentation"
 ```
 
 The crawler retrieves link-discovered public HTTPS text from one selected
 origin (up to 20 attempted pages, depth 0–2) and writes a new, bounded
-JSON text index. Offline search ranks keyword matches in that file without
+JSON text index. Without --output, indexes are saved under the user's
+`~/.moxyshell/web-indexes` directory; without --index, search uses the newest
+managed filename and displays its path. For explicit paths, both old options
+remain supported. Offline search ranks keyword matches in that file without
 an API key, model, search service or network connection. It is not a global
 web search engine. The separate SearXNG integration is still optional.
 Crawls require a readable robots.txt policy for the MOXYSHELL user agent and may be refused

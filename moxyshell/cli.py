@@ -40,9 +40,10 @@ def main(argv=None):
     ai.add_argument("prompt")
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
-    search = commands.add_parser("web-search", help="search a selected information provider")
+    search = commands.add_parser("web-search", help="keyless Wikipedia search by default; optional SearXNG")
     search.add_argument("query")
-    search.add_argument("--provider", choices=("searxng", "wikipedia"), default="searxng")
+    search.add_argument("--provider", choices=("searxng", "wikipedia"),
+                        help="default Wikipedia, or SearXNG when --endpoint is supplied")
     search.add_argument("--endpoint", help="SearXNG origin (HTTPS or literal loopback HTTP); required for SearXNG")
     search.add_argument("--limit", type=int, default=5, help="1–10 results")
     search.add_argument("--timeout", type=float, default=30)
@@ -50,14 +51,14 @@ def main(argv=None):
     read.add_argument("url")
     read.add_argument("--timeout", type=float, default=30)
     crawl = commands.add_parser("web-crawl", help="crawl a bounded public HTTPS origin into a new local index")
-    crawl.add_argument("url")
-    crawl.add_argument("--output", required=True)
+    crawl.add_argument("url", help="public HTTPS URL or bare hostname")
+    crawl.add_argument("--output", help="new JSON index file; default is the local managed index directory")
     crawl.add_argument("--max-pages", type=int, default=5)
     crawl.add_argument("--depth", type=int, default=1)
     crawl.add_argument("--timeout", type=float, default=15)
     local_search = commands.add_parser("search-local", help="search a selected local web index without network access")
     local_search.add_argument("query")
-    local_search.add_argument("--index", required=True)
+    local_search.add_argument("--index", help="local JSON index; default is the latest managed index")
     local_search.add_argument("--limit", type=int, default=5)
     create.add_argument("--workspace", required=True)
     create.add_argument("--directory", default=".")
@@ -135,8 +136,16 @@ def main(argv=None):
         from moxyshell.services import web_crawl
         try:
             if args.command == "web-crawl":
-                print(web_crawl.build(args.url, args.output, max_pages=args.max_pages,
-                                      depth=args.depth, timeout=args.timeout))
+                url = web_crawl.cli_url(args.url)
+                options = dict(max_pages=args.max_pages, depth=args.depth, timeout=args.timeout)
+                if args.output is None:
+                    from moxyshell.services.web_indexes import ManagedIndexes
+                    print(ManagedIndexes().build(url, **options))
+                else:
+                    print(web_crawl.build(url, args.output, **options))
+            elif args.index is None:
+                from moxyshell.services.web_indexes import ManagedIndexes
+                print(ManagedIndexes().search(args.query, limit=args.limit))
             else:
                 print(web_crawl.search(args.index, args.query, limit=args.limit))
             return 0
@@ -150,7 +159,8 @@ def main(argv=None):
         from moxyshell.services import web_info
         try:
             if args.command == "web-search":
-                if args.provider == "wikipedia":
+                provider = args.provider or ("searxng" if args.endpoint is not None else "wikipedia")
+                if provider == "wikipedia":
                     if args.endpoint is not None:
                         raise web_info.WebError("Wikipedia uses its fixed official HTTPS endpoint; omit --endpoint")
                     from moxyshell.services import web_search
@@ -158,7 +168,7 @@ def main(argv=None):
                                                                       timeout=args.timeout), provider="Wikipedia"))
                 else:
                     if args.endpoint is None:
-                        raise web_info.WebError("SearXNG search requires --endpoint; alternatively select --provider wikipedia")
+                        raise web_info.WebError("SearXNG search requires --endpoint; omit --provider for free Wikipedia knowledge search")
                     print(web_info.render_search(web_info.search(args.query, args.endpoint,
                                                                  limit=args.limit, timeout=args.timeout)))
             else:
