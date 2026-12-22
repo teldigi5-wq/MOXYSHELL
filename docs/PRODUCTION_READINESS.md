@@ -131,3 +131,20 @@ canonicalizes zero, rejects oversized function argument lists before evaluating
 them, and rejects nonzero angles that underflow during radians conversion.
 Basic floating-point arithmetic and scientific trigonometry are approximate;
 the bounds are not a formal numerical verification or a hard wall-time cap.
+
+
+## Snapshot parser and recovery baseline
+
+Version-1 snapshots retain the 16 MiB encoded size limit. Before decoding
+JSON, a quote-aware structural scan bounds nesting to 132 levels and
+structural punctuation outside quoted strings to 162,064 characters.
+These limits accommodate the maximum virtual tree and alias counts; quoted
+file contents do not consume the structural budget. Duplicate keys,
+nonstandard JSON constants, unsupported fields and invalid UTF-8 alias
+expansions are rejected. Version-1 snapshots produced by MOXYSHELL remain
+compatible; manually extended snapshots with additional fields are rejected.
+Validation precedes live state replacement. Regression tests cover dense and
+deep malformed input, maximum valid node/alias counts and depth, escaped
+strings, and a failed file fsync preserving the previous snapshot. This
+does not guarantee recovery after power loss, directory metadata durability,
+or protection from hostile concurrent changes to the host snapshot path.

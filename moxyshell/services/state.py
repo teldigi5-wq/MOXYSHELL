@@ -26,6 +26,12 @@ class StateStore:
     MAX_NODES = MAX_VFS_NODES
     MAX_ALIASES = SESSION_MAX_ALIASES
 
+    # A directory uses a JSON object and children array at each tree level.
+    # Bound parser work before constructing Python objects from untrusted JSON.
+    MAX_JSON_DEPTH = 2 * MAX_DEPTH + 4
+    MAX_JSON_STRUCTURE = 16 * MAX_NODES + 2 * MAX_ALIASES + 64
+    _JSON_MARKERS = re.compile(rb'["\\{}\[\],:]')
+
     DEFAULT_PATH = (
         Path.home()
         / ".moxyshell"
@@ -90,6 +96,53 @@ class StateStore:
             result[key] = value
 
         return result
+
+    @classmethod
+    def _check_json_structure(cls, payload):
+        """Bound depth and structural punctuation outside quoted strings.
+
+        json.loads remains responsible for syntax and escape validation.
+        A backslash inside a string escapes exactly the following byte for
+        purposes of identifying ASCII JSON structural markers.
+        """
+        depth = count = 0
+        quoted = False
+        escaped_until = -1
+        for match in cls._JSON_MARKERS.finditer(payload):
+            if match.start() <= escaped_until:
+                continue
+            marker = match.group()
+            if quoted:
+                if marker == b"\\":
+                    escaped_until = match.start() + 1
+                elif marker == b'"':
+                    quoted = False
+                continue
+            if marker == b'"':
+                quoted = True
+                continue
+            if marker == b"\\":
+                continue
+            count += 1
+            if count > cls.MAX_JSON_STRUCTURE:
+                raise ValueError("Workspace snapshot JSON structure exceeds limit")
+            if marker in (b"{", b"["):
+                depth += 1
+                if depth > cls.MAX_JSON_DEPTH:
+                    raise ValueError("Workspace snapshot JSON depth exceeds limit")
+            elif marker in (b"}", b"]"):
+                depth -= 1
+                if depth < 0:
+                    raise ValueError("Invalid workspace snapshot JSON structure")
+
+    @staticmethod
+    def _reject_constant(value):
+        raise ValueError("Nonstandard JSON numeric constant")
+
+    @staticmethod
+    def _require_fields(data, expected):
+        if not isinstance(data, dict) or data.keys() != expected:
+            raise ValueError("Unexpected workspace snapshot fields")
 
     def _encode_node(
         self, node, counter, depth=0
@@ -172,6 +225,10 @@ class StateStore:
 
         if kind == "file":
 
+            self._require_fields(data, {
+                "name", "created_at", "modified_at", "type", "content"
+            })
+
             if depth == 0:
                 raise ValueError("Root must be a directory")
 
@@ -189,6 +246,10 @@ class StateStore:
 
         if kind != "directory":
             raise ValueError("Unknown node type")
+
+        self._require_fields(data, {
+            "name", "created_at", "modified_at", "type", "children"
+        })
 
         children = data.get("children")
 
@@ -248,8 +309,9 @@ class StateStore:
 
     def validate(self, data, shell):
 
-        if not isinstance(data, dict):
-            raise ValueError("Invalid workspace snapshot")
+        self._require_fields(data, {
+            "format", "version", "saved_at", "filesystem", "session"
+        })
 
         if data.get("format") != "MOXYSHELL_STATE":
             raise ValueError("Unknown snapshot format")
@@ -271,8 +333,9 @@ class StateStore:
 
         session = data.get("session")
 
-        if not isinstance(session, dict):
-            raise ValueError("Invalid session data")
+        self._require_fields(session, {
+            "current_directory", "theme", "aliases"
+        })
 
         theme = session.get("theme")
 
@@ -305,6 +368,8 @@ class StateStore:
             if not isinstance(expansion, str):
                 raise ValueError("Invalid alias expansion")
 
+            # Reject lone surrogates that cannot be written as UTF-8.
+            expansion.encode("utf-8")
             target, _ = parse_command(expansion)
 
             if target is None:
@@ -398,11 +463,14 @@ class StateStore:
         if len(payload) > self.MAX_SIZE:
             raise ValueError("Workspace snapshot is too large")
 
+        self._check_json_structure(payload)
+
         try:
 
             return json.loads(
                 payload.decode("utf-8"),
-                object_pairs_hook=self._unique_object
+                object_pairs_hook=self._unique_object,
+                parse_constant=self._reject_constant
             )
 
         except (
