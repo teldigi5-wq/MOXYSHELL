@@ -603,6 +603,6 @@ does not automatically send its results to any AI. See
 [web engine](WEB_ENGINE.md) for scope and setup.
 
 
-For encyclopedia search without a separate search server, explicitly select
-`web-search --provider wikipedia`. The supplied query is sent to the official
+For encyclopedia search without a separate search server, use
+`web-search QUERY`; explicit `--provider wikipedia` is also supported. The supplied query is sent to the official
 English Wikipedia API, not to an AI provider. It is not general web search.

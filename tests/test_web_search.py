@@ -51,6 +51,26 @@ class WikipediaTests(unittest.TestCase):
             wiki.assert_called_once_with("Python", limit=5, timeout=30)
         with patch.object(s, "wikipedia") as wiki, patch.object(w, "search") as searx, redirect_stderr(io.StringIO()):
             self.assertEqual(cli.main(["web-search", "Python", "--provider", "wikipedia", "--endpoint", "https://example.test"]), 1)
-            self.assertEqual(cli.main(["web-search", "Python"]), 1)
+            self.assertEqual(cli.main(["web-search", "Python", "--provider", "searxng"]), 1)
             wiki.assert_not_called()
+            searx.assert_not_called()
+
+
+    def test_default_and_legacy_endpoint_selection(self):
+        with patch.object(s, "wikipedia", return_value=[]) as wiki, \
+                patch.object(w, "search", return_value=[]) as searx, redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cli.main(["web-search", "Python"]), 0)
+            wiki.assert_called_once_with("Python", limit=5, timeout=30)
+            searx.assert_not_called()
+            self.assertIn("Wikipedia", output.getvalue())
+            self.assertEqual(cli.main(["web-search", "Python", "--endpoint", "http://127.0.0.1:8888"]), 0)
+            searx.assert_called_once_with("Python", "http://127.0.0.1:8888", limit=5, timeout=30)
+            self.assertEqual(wiki.call_count, 1)
+
+    def test_provider_failure_no_auto_fallback_or_retry(self):
+        with patch.object(s, "wikipedia", side_effect=w.WebError("HTTP 429")) as wiki, \
+                patch.object(w, "search") as searx, redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(cli.main(["web-search", "Python"]), 1)
+            self.assertIn("429", error.getvalue())
+            wiki.assert_called_once()
             searx.assert_not_called()

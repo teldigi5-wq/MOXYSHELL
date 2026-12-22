@@ -67,6 +67,16 @@ def _url(url):
     return urlunsplit(("https", parts.netloc.lower(), parts.path or "/", "", ""))
 
 
+def cli_url(value):
+    # Convenience for the explicit web-crawl command, not general URL parsing.
+    if isinstance(value, str) and "://" not in value:
+        if not re.match(r"[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9][A-Za-z0-9.-]*(?:/|$)", value):
+            raise web.WebError("Enter a public hostname or a full HTTPS URL")
+        value = "https://" + value
+    _url(value)
+    return value
+
+
 def _get(url, timeout, accept, *, report_redirect=False):
     host, port, target = web._https(url)
     return web._request("https", host, port, target, timeout=timeout,
@@ -250,7 +260,12 @@ def _destination(output):
 
 def build(seed, output, **options):
     scope, name = _destination(output)
-    if (scope.directory / name).exists() or (scope.directory / name).is_symlink():
+    return _build(seed, scope, name, **options)
+
+
+def _build(seed, scope, name, **options):
+    path = scope.revalidate() / name
+    if path.exists() or path.is_symlink():
         raise web.WebError("Index destination already exists; no overwrite permitted")
     diagnostics = []
     data, counts = crawl(seed, diagnostics=diagnostics, **options)
@@ -276,11 +291,15 @@ def build(seed, output, **options):
 
 
 def search(index, query, *, limit=5):
+    scope, name = _destination(index)
+    return _search(scope, name, query, limit=limit)
+
+
+def _search(scope, name, query, *, limit=5):
     query = web._query(query)
     if type(limit) is not int or not 1 <= limit <= web.MAX_RESULTS:
         raise web.WebError("Search result limit must be 1–10")
-    scope, name = _destination(index)
-    path = scope.directory / name
+    path = scope.revalidate() / name
     try:
         identity = ai_revise._identity(path.lstat())
     except FileNotFoundError:
@@ -296,6 +315,7 @@ def search(index, query, *, limit=5):
             payload = file.read(MAX_INDEX + 1)
             if len(payload) != before[1] or ai_revise._handle_state(os.fstat(file.fileno())) != before:
                 raise web.WebError("Index changed during reading")
+        scope.revalidate()
         if ai_revise._identity(path.lstat()) != identity:
             raise web.WebError("Index changed during reading")
         data = json.loads(payload, object_pairs_hook=ai_suggest._unique_object)

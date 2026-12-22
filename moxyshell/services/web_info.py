@@ -106,6 +106,10 @@ def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=
                     raise WebError("Missing, ambiguous or invalid redirect Location")
                 # Never contact a destination here; the crawler owns policy.
                 raise WebRedirect(response.status, locations[0])
+            if response.status == 429:
+                raise WebError("Web endpoint rate limited this request (HTTP 429); wait before retrying")
+            if response.status == 503:
+                raise WebError("Web endpoint temporarily unavailable (HTTP 503); try again later")
             if response.status != 200:
                 raise WebError(f"Web endpoint returned HTTP {response.status}; redirects are not followed")
             header = response.headers
