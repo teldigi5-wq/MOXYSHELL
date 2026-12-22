@@ -46,7 +46,8 @@ session using `sudo` and its configured policy. Already elevated sessions
 can hand off directly. Denial is not bypassed, no arbitrary command arguments
 are accepted, and AI tools gain no automatic privileges. This mode is
 destructive-capable; type `exit` to leave. The implementation has automated
-regression coverage; live approved elevation and cross-platform CI are pending.
+regression coverage. Owner Windows 11 validation on `e3cc7c2` confirmed an
+elevated PowerShell token; Linux/macOS live elevation and hosted CI are pending.
 
 **Release status:** v0.1.0 Alpha is the published release. This branch
 prepares version 0.2.0b1 (Beta 1); it is not a published beta or a
@@ -302,7 +303,9 @@ managed filename and displays its path. For explicit paths, both old options
 remain supported. Offline search ranks keyword matches in that file without
 an API key, model, search service or network connection. It is not a global
 web search engine. With `--all`, validated managed indexes are searched together,
-keeping the latest snapshot per URL. An in-memory SQLite FTS5 candidate filter
+keeping the latest retrieval timestamp per URL, with deterministic filename
+selection when timestamps tie (not a guarantee of chronological order). An
+in-memory SQLite FTS5 candidate filter
 is used when available, with an exact Python fallback. The JSON files remain
 the only persistent indexes; persistent FTS caching and speed measurements
 are still planned. The separate SearXNG integration is optional.

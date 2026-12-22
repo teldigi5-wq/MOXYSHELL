@@ -55,8 +55,10 @@ exclusive with `--native`, `--virtual` and all subcommands, including AI tools.
 
 Acceptance: mocked authorization/cancellation and exit-code tests, read-only
 Windows API probes, owner-approved UAC live check, sudo live check on Linux and
-macOS, and hosted Windows/Ubuntu CI. The real elevation workflows are not yet
-validated; tests deliberately never request real administrator privileges.
+macOS, and hosted Windows/Ubuntu CI. Owner Windows 11 validation on `e3cc7c2` confirmed a real elevated PowerShell
+session with an Administrator-token check returning True. Live denial and
+Linux/macOS elevation remain pending; automated tests deliberately never
+request real administrator privileges.
 
 ## Real HTTPS downloads
 

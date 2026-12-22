@@ -68,6 +68,8 @@ def search(scope, names, terms, *, limit):
         for page in pages:
             url = crawl._url(page["url"])
             previous = deduplicated.get(url)
+            # Equal retrieval timestamps use the filename as a stable tie-break.
+            # If both timestamps coincide, the UUID suffix cannot prove chronology.
             if previous is None or (timestamp, name) > previous[0]:
                 deduplicated[url] = ((timestamp, name), {**page, "url": url})
     pages = [record[1] for record in deduplicated.values()]

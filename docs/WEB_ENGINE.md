@@ -33,6 +33,9 @@ python -m moxyshell search-local "Python documentation" --all
 
 This mode validates every selected snapshot, keeps the most recently retrieved
 page per canonical URL, and reports the retrieval timestamp with each result.
+Identical timestamps use the lexicographically greatest managed filename as a
+stable tie-break. If the filename timestamps also coincide, the UUID suffix
+is not evidence of creation order. Explicit index selection remains available.
 It derives an in-memory SQLite FTS5 candidate table when available; unsupported
 SQLite builds or SQLite errors fall back to equivalent exact keyword matching.
 Ranking is unchanged. The local corpus is bounded to 128 indexes, 2,560 pages

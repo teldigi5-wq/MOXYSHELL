@@ -3,6 +3,7 @@ import io
 import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -40,7 +41,10 @@ class ManagedIndexTests(unittest.TestCase):
             get.assert_not_called()
 
     def test_unique_indexes_newest_selection_and_explicit_old_file(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(c.time, "sleep"):
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(c.time, "sleep"), \
+                patch.object(indexes, "datetime", wraps=datetime) as clock:
+            clock.now.side_effect = (start, start + timedelta(seconds=1))
             store = indexes.ManagedIndexes(tmp)
             with patch.object(c, "_get", side_effect=[ROBOTS, ("text/plain", "Python old guide")]):
                 store.build(ROOT)

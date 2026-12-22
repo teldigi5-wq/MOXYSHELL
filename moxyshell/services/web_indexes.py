@@ -74,6 +74,7 @@ class ManagedIndexes:
         if not names:
             raise web.WebError(_EMPTY)
         # Timestamped names give deterministic selection without trusting mtime.
+        # Identical timestamps use the filename suffix; that tie does not imply chronology.
         name = names[-1]
         result = crawl._search(scope, name, query, limit=limit)
         return f"Managed index: {ascii(str(scope.directory / name))}\n{result}"
