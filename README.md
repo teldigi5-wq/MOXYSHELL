@@ -253,6 +253,24 @@ Summaries can still be incomplete, misleading or wrong and are not
 independent fact checks. See [web information details](docs/NATIVE_AI.md#web-search-and-source-reading)
 for privacy and protocol limits.
 
+## Native web crawler and offline search (unreleased development)
+
+```bash
+python -m moxyshell web-crawl "https://www.python.org/" --output python-index.json --max-pages 5 --depth 1
+python -m moxyshell search-local "Python documentation" --index python-index.json
+```
+
+The crawler retrieves link-discovered public HTTPS text from one selected
+origin (up to 20 requests for pages, depth 0–2) and writes a new, bounded
+JSON text index. Offline search ranks keyword matches in that file without
+an API key, model, search service or network connection. It is not a global
+web search engine. The separate SearXNG integration is still optional.
+Crawls require a readable, supported robots.txt policy and may be refused
+by sites or by the conservative policy; no redirects, scripts, cookies,
+query URLs, cross-origin crawling or automatic AI sharing. Indexes contain
+untrusted source excerpts and URLs; use a trusted local output directory.
+See [native web engine](docs/WEB_ENGINE.md) for actual limits and future plans.
+
 ## Native mode and AI (unreleased development)
 
 Discover available models with `moxyshell ai-models`, then use
@@ -542,7 +560,10 @@ for limits and remaining hardening work.
 | --- | --- | --- |
 | M4.1 | Direct HTTPS download, size limits, checksum, exclusive publication | Windows live HTTPS and four-job CI passed on PR #32 |
 | M4.2 | Read-only CPU, RAM, disk, process snapshot and optional NVIDIA GPU | Windows/RTX 4050 live probes and four-job CI passed on PR #33 |
-| M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Public HTTPS and local AI summary verified; base CI passed; live search pending |
+| M4.3 | Explicit SearXNG search, HTTPS source reading and approval-controlled AI summaries | Public HTTPS and local AI summary verified; SearXNG port unreachable in owner test; live search pending |
+| M4.3a | Native bounded crawl and offline keyword index | Implemented; Windows/live site/CI verification pending |
+| M4.3b | Optional search providers, richer extraction, caching and health checks | Planned |
+| M4.3c | Multi-source AI research with reviewed source sharing | Planned |
 | M4.4 | Approved AI system information tools | Planned |
 | M4.5 | Scoped coding assistance and reviewable file changes | Planned |
 | M4.6 | Approval-controlled automation | Planned |

@@ -26,6 +26,7 @@ to test.
 | Web information | Explicit target/search query; bounded direct text retrieval; exact SEND approval before model receives excerpt | Search instance may forward/log queries; untrusted source text can mislead models; no browser sandbox or fact-check guarantee |
 | System monitor | Explicit local snapshot, optional process names and fixed NVIDIA query with trusted absolute binary path | Process information can be sensitive; OS scope/permissions vary; optional external binary must be trusted; remote mounts may block |
 | Real HTTPS download | Explicit user URL, TLS verification, size checks, staged SHA-256, exclusive publication | No content authenticity without trusted hash; not a network or filesystem sandbox; forced termination can leave staging files |
+| Native web crawl | Explicit seed, direct HTTPS, checked public numeric address, strict same-origin link queue, conservative robots policy, bounds and exclusive index creation | Not network isolation, full robots implementation, malware scanner or verified facts; untrusted excerpts stored locally |
 | Native mode | Explicit launch of the user's OS shell | Real commands have current user permissions; no AI interception or resource sandbox |
 | AI chat and suggestions | Explicit endpoint and model, text-only responses, no autonomous shell execution | Provider may log input or return misleading text; local servers are trusted by the user |
 | AI actions | Allowlisted built-in operations, exact approval, local results | Read-only probes may block; workspace validation is not OS isolation |

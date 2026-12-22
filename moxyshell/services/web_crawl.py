@@ -1,0 +1,230 @@
+"""Small explicit public-origin crawler and portable offline text index."""
+import ipaddress
+import json
+import os
+import re
+import socket
+import time
+from collections import deque
+from datetime import datetime, timezone
+from pathlib import Path, PureWindowsPath
+from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.robotparser import RobotFileParser
+
+from moxyshell.services import ai_create, ai_revise, ai_suggest, web_info as web
+from moxyshell.services.workspace_scope import WorkspaceScope
+from moxyshell.ui.safe_text import safe_terminal_text
+
+MAX_PAGES = 20
+MAX_LINKS = 200
+MAX_INDEX = 2 * 1024 * 1024
+
+
+def _public_connect(address, timeout, source_address=None):
+    # Resolve once per connection; connect only to the validated numeric address.
+    host, port = address
+    records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    addresses = []
+    for family, _, _, _, sockaddr in records:
+        addr = ipaddress.ip_address(sockaddr[0])
+        if (family not in (socket.AF_INET, socket.AF_INET6)
+                or not addr.is_global or addr.is_multicast or addr.is_reserved
+                or getattr(addr, "is_site_local", False)
+                or getattr(addr, "sixtofour", None) is not None
+                or getattr(addr, "teredo", None) is not None
+                or getattr(addr, "ipv4_mapped", None) is not None
+                or getattr(addr, "scope_id", None) is not None):
+            raise web.WebError("Crawler requires public unicast IP addresses")
+        addresses.append(sockaddr[0])
+    if not addresses:
+        raise web.WebError("Crawler found no public address")
+    return socket.create_connection((addresses[0], port), timeout, source_address)
+
+
+def _url(url):
+    host, port, target = web._https(url)
+    parts = urlsplit(url)
+    if port != 443 or parts.query or "?" in url or "%" in target:
+        raise web.WebError("Crawler supports direct HTTPS port 443 paths without queries or percent escapes")
+    if any(part in (".", "..") for part in parts.path.split("/")):
+        raise web.WebError("Crawler does not accept dot path segments")
+    return urlunsplit(("https", parts.netloc.lower(), parts.path or "/", "", ""))
+
+
+def _get(url, timeout, accept):
+    host, port, target = web._https(url)
+    return web._request("https", host, port, target, timeout=timeout,
+                        accept=accept, connect=_public_connect)
+
+
+def _robots(origin, timeout):
+    # Deliberately conservative subset: fail closed for unavailable or complex rules.
+    _, raw = _get(origin + "/robots.txt", timeout, "text/plain")
+    for line in raw.splitlines():
+        key, sep, value = line.split("#", 1)[0].partition(":")
+        if sep and key.strip().lower() in ("allow", "disallow"):
+            if any(c in value for c in "*$%"):
+                raise web.WebError("Complex robots.txt path rules are not supported; crawl refused")
+        if sep and key.strip().lower() in ("crawl-delay", "request-rate"):
+            # Avoid interpreting competing rate directives incorrectly.
+            raise web.WebError("Custom robots.txt rate rules are not supported; crawl refused")
+    rules = RobotFileParser()
+    rules.parse(raw.splitlines())
+    # RobotFileParser does first-match rather than longest-match. Conservatively
+    # deny any matching disallow from any group, even if another group allows it.
+    denied = [rule.path for entry in [*rules.entries, rules.default_entry]
+              if entry is not None for rule in entry.rulelines if not rule.allowance]
+    return lambda url: rules.can_fetch("MOXYSHELL", url) and not any(
+        urlsplit(url).path.startswith(path) for path in denied)
+
+
+class _Links(web._HTMLText):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if tag == "a" and not self.hidden and len(self.links) < MAX_LINKS:
+            attr = dict(attrs)
+            href = attr.get("href")
+            if href and href.isprintable() and len(href) <= 4096 and "nofollow" not in (attr.get("rel") or "").lower().split():
+                self.links.append(href)
+
+
+def crawl(seed, *, max_pages=5, depth=1, timeout=15):
+    if type(max_pages) is not int or not 1 <= max_pages <= MAX_PAGES:
+        raise web.WebError("Crawl page budget must be 1–20")
+    if type(depth) is not int or not 0 <= depth <= 2:
+        raise web.WebError("Crawl depth must be 0–2")
+    if type(timeout) not in (int, float) or not 1 <= timeout <= 30:
+        raise web.WebError("Crawl request timeout must be 1–30 seconds")
+    seed = _url(seed)
+    origin = "https://" + urlsplit(seed).netloc
+    allowed = _robots(origin, timeout)
+    queue = deque([(seed, 0)])
+    seen = {seed}
+    pages = []
+    attempted = failed = blocked = 0
+    while queue and attempted < max_pages:
+        url, level = queue.popleft()
+        if not allowed(url):
+            blocked += 1
+            continue
+        attempted += 1
+        time.sleep(1)
+        try:
+            media, raw = _get(url, timeout, "text/html, text/plain")
+            content, truncated = web._extract(media, raw)
+        except web.WebError:
+            if url == seed:
+                raise
+            failed += 1
+            continue
+        pages.append({"url": url, "text": content, "truncated": truncated})
+        if level < depth and media == "text/html":
+            parser = _Links()
+            parser.feed(raw)
+            parser.close()
+            for href in parser.links:
+                if len(seen) >= MAX_LINKS:
+                    break
+                try:
+                    candidate = _url(urljoin(url, href.split("#", 1)[0]))
+                except (web.WebError, ValueError):
+                    continue
+                if urlsplit(candidate).netloc != urlsplit(seed).netloc or candidate in seen:
+                    continue
+                seen.add(candidate)
+                queue.append((candidate, level + 1))
+    if not pages:
+        raise web.WebError("No readable pages allowed by crawl policy")
+    return {"schema_version": 1, "retrieved_utc": datetime.now(timezone.utc).isoformat(),
+            "pages": pages}, (attempted, failed, blocked)
+
+
+def _destination(output):
+    path = Path(output)
+    if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.json", path.name, re.ASCII)
+            or PureWindowsPath(path.name).is_reserved()):
+        raise web.WebError("Use a simple .json index filename")
+    return WorkspaceScope.prepare(path.parent), path.name
+
+
+def build(seed, output, **options):
+    scope, name = _destination(output)
+    if (scope.directory / name).exists() or (scope.directory / name).is_symlink():
+        raise web.WebError("Index destination already exists; no overwrite permitted")
+    data, counts = crawl(seed, **options)
+    payload = json.dumps(data, ensure_ascii=True, indent=2).encode("ascii")
+    if len(payload) > MAX_INDEX:
+        raise web.WebError("Index exceeds 2 MiB")
+    directory = scope.revalidate()
+    try:
+        if os.name == "posix" and os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW"):
+            fd = ai_create._posix_create(scope, name)
+        else:
+            fd = os.open(directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        with os.fdopen(fd, "wb") as file:
+            file.write(payload)
+    except OSError:
+        raise web.WebError("Could not create new index; a partial new file may remain") from None
+    return (f"Indexed {len(data['pages'])} pages locally; attempted {counts[0]}, "
+            f"failed {counts[1]}, blocked {counts[2]} (encountered within budget).\n"
+            f"New index: {ascii(str(directory / name))}\nNo AI requests; index contains untrusted excerpts.")
+
+
+def search(index, query, *, limit=5):
+    query = web._query(query)
+    if type(limit) is not int or not 1 <= limit <= web.MAX_RESULTS:
+        raise web.WebError("Search result limit must be 1–10")
+    scope, name = _destination(index)
+    path = scope.directory / name
+    try:
+        identity = ai_revise._identity(path.lstat())
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags), "rb") as file:
+            before = ai_revise._handle_state(os.fstat(file.fileno()))
+            if before[0] != identity or not 0 < before[1] <= MAX_INDEX:
+                raise web.WebError("Invalid or oversized index file")
+            payload = file.read(MAX_INDEX + 1)
+            if len(payload) != before[1] or ai_revise._handle_state(os.fstat(file.fileno())) != before:
+                raise web.WebError("Index changed during reading")
+        if ai_revise._identity(path.lstat()) != identity:
+            raise web.WebError("Index changed during reading")
+        data = json.loads(payload, object_pairs_hook=ai_suggest._unique_object)
+        if type(data["schema_version"]) is not int or data["schema_version"] != 1:
+            raise ValueError
+        timestamp = data["retrieved_utc"]
+        if not isinstance(timestamp, str) or len(timestamp) > 64:
+            raise ValueError
+        parsed = datetime.fromisoformat(timestamp)
+        if parsed.utcoffset() != timezone.utc.utcoffset(None):
+            raise ValueError
+        pages = data["pages"]
+        if not isinstance(pages, list) or len(pages) > MAX_PAGES:
+            raise ValueError
+        for page in pages:
+            if (not isinstance(page, dict) or not isinstance(page["text"], str)
+                    or not 0 < len(page["text"]) <= web.MAX_TEXT or type(page["truncated"]) is not bool):
+                raise ValueError
+            _url(page["url"])
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError, RecursionError):
+        raise web.WebError("Invalid local web index") from None
+    terms = query.casefold().split()
+    results = []
+    for page in pages:
+        text = page["text"]
+        folded = text.casefold()
+        score = sum(folded.count(term) for term in set(terms))
+        if score:
+            # Prefer the first matching line; do not map casefold-expanded offsets.
+            line = next((line for line in text.splitlines()
+                         if any(term in line.casefold() for term in terms)), text)
+            results.append((score, page["url"], web._clean(line)[:500], page["truncated"]))
+    results.sort(key=lambda row: (-row[0], row[1]))
+    return ("MOXYSHELL LOCAL WEB SEARCH — unverified cached excerpts\n"
+            f"Indexed at: {parsed.isoformat()}\n" + (
+        "\n".join(f"{ascii(url)}{' (truncated source)' if truncated else ''}\n  "
+                  f"{safe_terminal_text(snippet, single_line=True)}"
+                  for _, url, snippet, truncated in results[:limit]) or "No matching pages."))

@@ -1,0 +1,65 @@
+# Native web engine (M4.3a, unreleased)
+
+MOXYSHELL can retrieve real public text with no search API or model. It can
+also query a separately running SearXNG instance; this is a distinct feature.
+A stopped search instance does not prevent a direct crawl.
+
+## Usage
+
+In an existing trusted local directory, choose a new index filename:
+
+```powershell
+python -m moxyshell web-crawl "https://www.python.org/" --output python-index.json --max-pages 5 --depth 1
+python -m moxyshell search-local "Python documentation" --index python-index.json
+```
+
+This example depends on the site's current robots policy and response
+format; a refusal is expected if it cannot be crawled under the limits.
+Use a public site you are authorized to crawl. A new index filename is
+required for each run. No overwrite or index merge is performed.
+
+## Implemented
+
+- Standard library only; no API account, Docker, inference or browser.
+- Explicit direct HTTPS origin, port 443 only, ASCII paths without query,
+  fragment or percent escapes. Discovered fragment identifiers are removed.
+  The origin is not expanded to domains, aliases or subdomains.
+- Resolve and check public unicast addresses before each connection, then
+  connect to a numeric address with hostname TLS verification.
+- Fetch robots.txt before crawling; refuse if unavailable, non-text, oversized
+  or containing unsupported wildcard, encoded path or rate directives.
+  Simple disallow prefixes are conservatively applied across agent groups.
+- At most 20 attempted content pages, depth 0–2, 200 seen links, one-second
+  pause before each content request, per-request timeout 1–30 seconds.
+  Socket and transfer limits are best effort; DNS can block and there is no
+  hard overall process deadline. Redirects are not followed.
+- UTF-8/ASCII text and HTML only, 512 KiB per response, 6000 characters per
+  excerpt. No JavaScript rendering, file downloads, form submissions, cookie
+  sessions or authentication. Anchor rel=nofollow is respected; full page
+  indexing directives, site terms and complete robots standards support
+  are not implemented; check permission independently.
+- New portable JSON index (max 2 MiB) with source URLs, UTC retrieval timestamp
+  and excerpts/truncation indicators. No implicit global cache. Local query
+  ranks pages by case-insensitive keyword occurrence counts and displays
+  up to 10 bounded previews. It is not semantic or full-web search.
+- Explicit local file selection, ordinary file checks and exclusive create.
+  Interrupted writes may leave an incomplete new index. File checks do not
+  eliminate concurrent filesystem races. Index content is untrusted and
+  unencrypted; do not crawl sensitive URLs or share indexes without review.
+- No AI requests, shell execution, background crawling, automated link
+  discovery outside the chosen origin or automatic upload of content.
+
+## Next increments
+
+M4.3b: optional named search provider adapters, health checks and richer
+HTML extraction; consider SQLite FTS for larger persistent indexes and
+provider quotas. M4.3c: explicit multi-source AI research with previews,
+approval, source labels and citation validation. External services are
+optional and their free-tier limits and availability may change.
+
+## Acceptance
+
+Deterministic regression tests, fresh package verification, Windows and
+Ubuntu CI, live owner-permitted HTTPS crawl and offline search. macOS
+validation remains manual opt-in under the existing runner policy.
+No production uptime, comprehensive search or security guarantee is made.

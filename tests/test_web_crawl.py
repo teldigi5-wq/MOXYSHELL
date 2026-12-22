@@ -1,0 +1,96 @@
+import io
+import json
+import socket
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from moxyshell import cli
+from moxyshell.services import web_crawl as c, web_info as w
+
+ROOT = "https://example.test"
+ROBOTS = ("text/plain", "User-agent: *\nDisallow: /private\n")
+
+
+class CrawlTests(unittest.TestCase):
+    def test_same_origin_bounded_no_ai(self):
+        html = '<p>Python tutorial</p><a href="/next">next</a><a href="/private">private</a><a href="/next#x">dup</a><a href="https://external.test">external</a><a href="/?secret=1">query</a><a rel="nofollow" href="/skip">skip</a><script><a href="/hidden">hidden</a></script>'
+        with patch.object(c, "_get", side_effect=[ROBOTS, ("text/html", html), ("text/plain", "Python networking")]) as get, patch.object(c.time, "sleep"):
+            data, counts = c.crawl(ROOT, max_pages=5)
+        self.assertEqual(counts, (2, 0, 1))
+        self.assertEqual([p["url"] for p in data["pages"]], [ROOT+"/", ROOT+"/next"])
+        self.assertEqual([call.args[0] for call in get.call_args_list], [ROOT+"/robots.txt", ROOT+"/", ROOT+"/next"])
+
+    def test_page_budget_and_depth(self):
+        with patch.object(c, "_get", side_effect=[ROBOTS, ("text/html", '<a href="/next">next</a>')]) as get, patch.object(c.time, "sleep"):
+            data, counts = c.crawl(ROOT, max_pages=1, depth=2)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(counts[0], 1)
+
+    def test_reject_complex_or_unavailable_robots(self):
+        for rules in ("User-agent: *\nDisallow: /*.zip", "User-agent: *\nCrawl-delay: 2", "User-agent: *\nDisallow: /"):
+            with self.subTest(rules=rules), patch.object(c, "_get", return_value=("text/plain", rules)) as get:
+                with self.assertRaises(w.WebError):
+                    c.crawl(ROOT)
+                self.assertEqual(get.call_count, 1)
+        with patch.object(c, "_get", side_effect=w.WebError("HTTP 404")) as get:
+            with self.assertRaises(w.WebError):
+                c.crawl(ROOT)
+            self.assertEqual(get.call_count, 1)
+
+    def test_unsafe_network_resolution(self):
+        for ip in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "224.0.0.1", "100.64.0.1"):
+            records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443)),
+                       (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))]
+            with patch.object(c.socket, "getaddrinfo", return_value=records), patch.object(c.socket, "create_connection") as connect:
+                with self.assertRaises(w.WebError):
+                    c._public_connect(("example.test", 443), 5)
+                connect.assert_not_called()
+
+    def test_connect_pinned_numeric_address(self):
+        with patch.object(c.socket, "getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))]), patch.object(c.socket, "create_connection") as connect:
+            self.assertIs(c._public_connect(("example.test", 443), 5), connect.return_value)
+            connect.assert_called_once_with(("8.8.8.8", 443), 5, None)
+
+    def test_invalid_seeds(self):
+        with patch.object(c, "_get") as get:
+            for url in ("http://example.test", ROOT+"?secret=1", ROOT+":444/", ROOT+"/%2e", ROOT+"/../x", ROOT+"/#a"):
+                with self.subTest(url=url), self.assertRaises(w.WebError):
+                    c.crawl(url)
+            get.assert_not_called()
+
+    def test_build_and_offline_query(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"demo.json"
+            with patch.object(c, "_get", side_effect=[ROBOTS, ("text/plain", "Python virtual environments")]), patch.object(c.time, "sleep"):
+                self.assertIn("Indexed 1 pages", c.build(ROOT, path))
+            before = path.read_bytes()
+            with patch.object(c, "_get") as get:
+                self.assertIn("Python virtual environments", c.search(path, "python"))
+                self.assertIn("No matching pages", c.search(path, "unmatched"))
+                with self.assertRaises(w.WebError):
+                    c.build(ROOT, path)
+                get.assert_not_called()
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_invalid_index_and_safe_display(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"demo.json"
+            for data in ({"schema_version": True, "pages": []},
+                         {"schema_version": 1, "pages": [{"url": ROOT, "text": "x"*6001, "truncated": False}]},
+                         {"schema_version": 1, "pages": [{"url": "file:///etc/passwd", "text": "python", "truncated": False}]}):
+                data["retrieved_utc"] = "2026-01-01T00:00:00+00:00"
+                path.write_text(json.dumps(data), encoding="utf8")
+                with self.assertRaises(w.WebError):
+                    c.search(path, "python")
+            path.write_text(json.dumps({"schema_version": 1, "retrieved_utc": "2026-01-01T00:00:00+00:00", "pages": [{"url": ROOT, "text": "python\x1b", "truncated": False}]}), encoding="utf8")
+            self.assertNotIn("\x1b", c.search(path, "python"))
+
+    def test_cli_dispatch(self):
+        with patch.object(c, "build", return_value="ok") as build, redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["web-crawl", ROOT, "--output", "demo.json"]), 0)
+            build.assert_called_once_with(ROOT, "demo.json", max_pages=5, depth=1, timeout=15)
+        with patch.object(c, "search", side_effect=w.WebError("bad")), redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["search-local", "python", "--index", "demo.json"]), 1)

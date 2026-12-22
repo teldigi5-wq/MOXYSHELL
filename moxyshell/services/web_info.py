@@ -68,7 +68,7 @@ def _search_target(endpoint):
         raise WebError("Search endpoint must be an HTTPS origin or literal loopback HTTP origin") from None
 
 
-def _request(scheme, host, port, target, *, accept, timeout, body=None):
+def _request(scheme, host, port, target, *, accept, timeout, body=None, connect=None):
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 1 <= timeout <= 120:
         raise WebError("Web timeout must be 1–120 seconds")
     conn = None
@@ -76,6 +76,8 @@ def _request(scheme, host, port, target, *, accept, timeout, body=None):
     try:
         cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
         conn = cls(host, port, timeout=timeout)
+        if connect is not None:
+            conn._create_connection = connect
         headers = {"User-Agent": f"MOXYSHELL/{__version__}", "Accept": accept, "Accept-Encoding": "identity"}
         if body is not None:
             headers["Content-Type"] = "application/x-www-form-urlencoded"

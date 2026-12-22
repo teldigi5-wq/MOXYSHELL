@@ -40,8 +40,16 @@ recorded for the candidate commit.
   of untrusted source content. Owner verified a public HTTPS source and
   local Qwen summary with explicit approval at 6c9ef4a; all four CI jobs
   passed in run 50973369175. Live search remains pending due to an
-  unresolved local endpoint/transport error. Source attribution is not
+  unreachable local port 8888 (owner TCP and independent HTTP checks failed). Source attribution is not
   fact checking.
+- M4.3a: native single-origin crawl and bounded local JSON text index.
+  Require deterministic network-policy, file safety and offline query tests,
+  a live permitted HTTPS crawl, Windows/Ubuntu CI and artifact validation.
+  No API fee, but network and storage costs remain; this is not global search.
+- M4.3b: optional named search providers with explicit credentials, quotas
+  and provider selection; caching, health checks and richer extraction.
+- M4.3c: multi-source AI research with source-sharing approval and citation
+  validation; no automatic execution of retrieved instructions.
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.

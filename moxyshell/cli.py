@@ -48,6 +48,16 @@ def main(argv=None):
     read = commands.add_parser("web-read", help="retrieve bounded text from a user-selected HTTPS page")
     read.add_argument("url")
     read.add_argument("--timeout", type=float, default=30)
+    crawl = commands.add_parser("web-crawl", help="crawl a bounded public HTTPS origin into a new local index")
+    crawl.add_argument("url")
+    crawl.add_argument("--output", required=True)
+    crawl.add_argument("--max-pages", type=int, default=5)
+    crawl.add_argument("--depth", type=int, default=1)
+    crawl.add_argument("--timeout", type=float, default=15)
+    local_search = commands.add_parser("search-local", help="search a selected local web index without network access")
+    local_search.add_argument("query")
+    local_search.add_argument("--index", required=True)
+    local_search.add_argument("--limit", type=int, default=5)
     create.add_argument("--workspace", required=True)
     create.add_argument("--directory", default=".")
     create.add_argument("--filename", required=True)
@@ -119,6 +129,21 @@ def main(argv=None):
         except ai_gateway.AIError as error:
             print(f"Audit error: {error}", file=sys.stderr)
             return 1
+
+    if args.command in ("web-crawl", "search-local"):
+        from moxyshell.services import web_crawl
+        try:
+            if args.command == "web-crawl":
+                print(web_crawl.build(args.url, args.output, max_pages=args.max_pages,
+                                      depth=args.depth, timeout=args.timeout))
+            else:
+                print(web_crawl.search(args.index, args.query, limit=args.limit))
+            return 0
+        except ai_gateway.AIError as error:
+            print(f"Web error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 130
 
     if args.command in ("web-search", "web-read"):
         from moxyshell.services import web_info

@@ -593,3 +593,11 @@ moxyshell benchmark --samples 5 --json
 ```
 
 JSON diagnostics use a versioned format. The benchmark starts 3–20 fresh Python processes running `moxyshell doctor --json` with host detail probes hidden, no model/provider calls, and a 15-second child timeout. Wall time includes launch, imports, diagnostics and exit. CPU time and peak RAM are measured from the child process up to its diagnostic sample point, not the benchmark parent. The report provides minimum/median/maximum elapsed time, median CPU time and maximum available peak RAM with sample count; unsupported memory measurements remain unavailable. Results vary by machine, OS, Python version, import caches and system load. They do not quantify idle interactive-shell, native child-command, GPU, local inference or remote provider usage. JSON output contains no paths, API keys, prompts, or model responses.
+
+
+## Local web crawling and search
+
+Use `web-crawl` to create a new bounded local index, and `search-local`
+to query its cached excerpts without a network or AI provider. The crawler
+does not automatically send its results to any AI. See
+[web engine](WEB_ENGINE.md) for scope and setup.
