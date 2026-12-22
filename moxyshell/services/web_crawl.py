@@ -21,39 +21,77 @@ MAX_CONNECT_ATTEMPTS = 4
 MAX_REDIRECTS = 3
 
 
+# Conservative crawler-only exclusions, including special-purpose ranges
+# whose classification differs between supported Python patch versions.
+_SPECIAL_NETWORKS = tuple(map(ipaddress.ip_network, (
+    "192.0.0.0/24", "64:ff9b::/96", "64:ff9b:1::/48",
+    "2001::/23", "2002::/16", "3fff::/20", "5f00::/16",
+)))
+
+
+def _validated_endpoint(record, port):
+    try:
+        family, kind, proto, _, sockaddr = record
+        if kind != socket.SOCK_STREAM or proto not in (0, socket.IPPROTO_TCP):
+            raise ValueError
+        if not isinstance(sockaddr, tuple) or not isinstance(sockaddr[0], str):
+            raise ValueError
+        addr = ipaddress.ip_address(sockaddr[0])
+        if family == socket.AF_INET and addr.version == 4 and len(sockaddr) == 2:
+            endpoint = (str(addr), port)
+        elif (family == socket.AF_INET6 and addr.version == 6
+              and len(sockaddr) == 4 and sockaddr[2:] == (0, 0)):
+            endpoint = (str(addr), port, 0, 0)
+        else:
+            raise ValueError
+        if (sockaddr[1] != port
+                or not addr.is_global or addr.is_multicast or addr.is_reserved
+                or getattr(addr, "is_site_local", False)
+                or getattr(addr, "ipv4_mapped", None) is not None
+                or getattr(addr, "scope_id", None) is not None
+                or any(addr in network for network in _SPECIAL_NETWORKS)):
+            raise ValueError
+    except (TypeError, ValueError, IndexError):
+        raise web.WebError("Crawler requires public unicast IP addresses") from None
+    return family, endpoint
+
+
 def _public_connect(address, timeout, source_address=None):
-    # Resolve once per connection; connect only to the validated numeric address.
     host, port = address
     deadline = time.monotonic() + timeout
     records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    addresses = []
-    for family, _, _, _, sockaddr in records:
-        addr = ipaddress.ip_address(sockaddr[0])
-        if (family not in (socket.AF_INET, socket.AF_INET6)
-                or not addr.is_global or addr.is_multicast or addr.is_reserved
-                or getattr(addr, "is_site_local", False)
-                or getattr(addr, "sixtofour", None) is not None
-                or getattr(addr, "teredo", None) is not None
-                or getattr(addr, "ipv4_mapped", None) is not None
-                or getattr(addr, "scope_id", None) is not None):
-            raise web.WebError("Crawler requires public unicast IP addresses")
-        if len(addresses) < MAX_CONNECT_ATTEMPTS and sockaddr[0] not in addresses:
-            addresses.append(sockaddr[0])
-    if not addresses:
-        raise web.WebError("Crawler found no public address")
+    candidates = []
     # Validate the complete DNS answer before connecting to ANY address.
+    for record in records:
+        candidate = _validated_endpoint(record, port)
+        if len(candidates) < MAX_CONNECT_ATTEMPTS and candidate not in candidates:
+            candidates.append(candidate)
+    if not candidates:
+        raise web.WebError("Crawler found no public address")
     # Alternate addresses share a single bounded connect budget.
-    candidates = addresses
     last_error = None
-    for i, candidate in enumerate(candidates):
+    for i, (family, endpoint) in enumerate(candidates):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("Crawler connection budget exceeded") from None
         attempt_timeout = remaining / min(2, len(candidates) - i)
+        sock = None
+        connected = False
         try:
-            return socket.create_connection((candidate, port), attempt_timeout, source_address)
+            # Connect with the validated family and canonical numeric endpoint,
+            # without a second getaddrinfo call through create_connection.
+            sock = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+            sock.settimeout(attempt_timeout)
+            if source_address is not None:
+                sock.bind(source_address)
+            sock.connect(endpoint)
+            connected = True
+            return sock
         except OSError as error:
             last_error = error
+        finally:
+            if sock is not None and not connected:
+                sock.close()
     raise last_error
 
 
