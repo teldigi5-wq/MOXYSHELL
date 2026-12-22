@@ -33,6 +33,31 @@ class NativeSelectionTests(unittest.TestCase):
                         expected = () if name == "cmd" else ("-NoLogo",)
                         self.assertEqual(native.resolve_native_shell("win32", choice=name, profiles=True).argv, (str(path), *expected))
 
+    def test_windows_auto_prefers_powershell_and_falls_back_only_in_auto_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            system = Path(tmp)
+            ps = system / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+            ps.parent.mkdir(parents=True)
+            ps.touch()
+            cmd = system / "cmd.exe"
+            cmd.touch()
+            with patch.object(windows_elevation, "system_directory", return_value=tmp):
+                self.assertEqual(native.resolve_native_shell("win32").label, "Windows PowerShell")
+                self.assertEqual(native.resolve_native_shell("win32", choice="cmd").label, "Command Prompt")
+                ps.unlink()
+                self.assertEqual(native.resolve_native_shell("win32").label, "Command Prompt")
+                with self.assertRaisesRegex(OSError, "unavailable.*powershell"):
+                    native.resolve_native_shell("win32", choice="powershell")
+
+    def test_posix_auto_checks_known_locations_before_fallback(self):
+        for platform, preferred in (("linux", "/usr/bin/bash"), ("darwin", "/usr/local/bin/zsh")):
+            with self.subTest(platform=platform), patch("os.path.isfile", side_effect=lambda path: path in (preferred, "/bin/sh")), patch("os.access", return_value=True):
+                self.assertEqual(native.resolve_native_shell(platform).argv[0], preferred)
+        with patch("os.path.isfile", side_effect=lambda path: path == "/usr/bin/sh"), patch("os.access", return_value=True):
+            self.assertEqual(native.resolve_native_shell("linux").argv[0], "/usr/bin/sh")
+        with patch("os.path.isfile", return_value=False), patch("os.access", return_value=True), self.assertRaisesRegex(OSError, "No supported"):
+            native.resolve_native_shell("linux")
+
     @unittest.skipUnless(sys.platform == "win32", "Windows API only")
     def test_real_windows_known_folder_probe(self):
         paths = windows_elevation.program_files_directories()

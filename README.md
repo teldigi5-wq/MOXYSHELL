@@ -66,6 +66,7 @@ production-readiness claim. See the [full release gates](docs/PRODUCTION_READINE
 | Simplified search experience | [PR #39](https://github.com/teldigi5-wq/MOXYSHELL/pull/39): Windows 1,207 tests discovered (6 skipped), four hosted CI jobs passed, default Wikipedia, managed crawl and offline search verified |
 | Lean CLI startup | [PR #40](https://github.com/teldigi5-wq/MOXYSHELL/pull/40): Windows 1,210 tests discovered (6 skipped), all four CI jobs passed |
 | Offline FTS5 and native root mode | [PR #41](https://github.com/teldigi5-wq/MOXYSHELL/pull/41): Windows 1,225 tests discovered (6 skipped), all four CI jobs passed, live offline search and Administrator token verified |
+| Selectable native shells | [PR #42](https://github.com/teldigi5-wq/MOXYSHELL/pull/42): Windows 1,234 tests discovered (6 skipped), all four CI jobs passed; live CMD and Windows PowerShell verified |
 
 ## Features
 
@@ -346,10 +347,12 @@ python -m moxyshell --native --shell pwsh --profiles
 ```
 
 `--shell` chooses an installed shell by name; the platform default is `auto`.
-Windows supports Windows PowerShell, CMD and PowerShell 7 in standard MSI
-locations; Linux/macOS support Bash, Zsh, sh and PowerShell 7 in known system
-locations if installed. Explicit unavailable selections fail instead of falling
-back. `--profiles` allows normal startup settings (including CMD AutoRun),
+Windows auto mode prefers Windows PowerShell and falls back to system CMD
+only if PowerShell is unavailable. Linux prefers Bash and macOS prefers Zsh;
+each searches known executable directories before falling back to POSIX sh.
+PowerShell 7 in standard MSI locations on Windows, or known system locations
+on Unix, can be selected explicitly where installed. Explicit unavailable
+selections fail instead of falling back. `--profiles` allows normal startup settings (including CMD AutoRun),
 subject to the shell's execution policies. It is off by default where the
 shell supports suppression. Use only trusted startup scripts.
 
@@ -363,8 +366,11 @@ python -m moxyshell
 
 `--virtual` overrides the mode preference; `--shell` overrides the native
 shell preference. Remove those environment variables to restore defaults.
-Neither preference affects subcommands or grants root access. Selectable shell
-launch and profile behavior still require live owner/hosted CI validation.
+Neither preference affects subcommands or grants root access. Windows CMD and
+PowerShell live launch were verified on 83d4ec6 and all four PR #42 CI jobs
+passed. PowerShell 7, POSIX interactive shells and opt-in profile behavior
+still require live validation. Auto-discovery fallback refinements require
+validation on the next candidate.
 
 Discover available models with `moxyshell ai-models`, then use
 `moxyshell ai --model MODEL_ID --max-tokens 4096 "Your question"` with a
