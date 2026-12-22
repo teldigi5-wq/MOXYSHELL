@@ -9,7 +9,6 @@ from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from urllib.parse import urljoin, urlsplit, urlunsplit
-from urllib.robotparser import RobotFileParser
 
 from moxyshell.services import ai_create, ai_revise, ai_suggest, web_info as web
 from moxyshell.services.workspace_scope import WorkspaceScope
@@ -58,24 +57,47 @@ def _get(url, timeout, accept):
 
 
 def _robots(origin, timeout):
-    # Deliberately conservative subset: fail closed for unavailable or complex rules.
+    # Conservative literal-prefix subset of RFC 9309 group selection.
     _, raw = _get(origin + "/robots.txt", timeout, "text/plain")
-    for line in raw.splitlines():
+    groups = []
+    agents, directives = [], []
+    for line in raw.removeprefix("\ufeff").splitlines():
         key, sep, value = line.split("#", 1)[0].partition(":")
-        if sep and key.strip().lower() in ("allow", "disallow"):
-            if any(c in value for c in "*$%"):
+        if not sep:
+            continue
+        key, value = key.strip().lower(), value.strip()
+        if key == "user-agent":
+            if not re.fullmatch(r"\*|[A-Za-z0-9_-]+", value):
+                raise web.WebError("Unsupported robots.txt user-agent declaration; crawl refused")
+            if directives:
+                groups.append((agents, directives))
+                agents, directives = [], []
+            agents.append(value.lower())
+        elif agents and key in ("allow", "disallow", "crawl-delay", "request-rate"):
+            directives.append((key, value))
+    if agents:
+        groups.append((agents, directives))
+
+    # Use the actual User-Agent product token, not a different crawler identity.
+    # Combine duplicate matching groups; wildcard is only the fallback.
+    selected = [rules for names, rules in groups if "moxyshell" in names]
+    if not selected:
+        selected = [rules for names, rules in groups if "*" in names]
+    denied = []
+    for rules in selected:
+        for key, value in rules:
+            if key in ("crawl-delay", "request-rate"):
+                raise web.WebError("Custom robots.txt rate rules are not supported; crawl refused")
+            if not value:
+                continue
+            if (not value.startswith("/") or any(c in value for c in "*$%")
+                    or any(not 33 <= ord(c) <= 126 for c in value)):
                 raise web.WebError("Complex robots.txt path rules are not supported; crawl refused")
-        if sep and key.strip().lower() in ("crawl-delay", "request-rate"):
-            # Avoid interpreting competing rate directives incorrectly.
-            raise web.WebError("Custom robots.txt rate rules are not supported; crawl refused")
-    rules = RobotFileParser()
-    rules.parse(raw.splitlines())
-    # RobotFileParser does first-match rather than longest-match. Conservatively
-    # deny any matching disallow from any group, even if another group allows it.
-    denied = [rule.path for entry in [*rules.entries, rules.default_entry]
-              if entry is not None for rule in entry.rulelines if not rule.allowance]
-    return lambda url: rules.can_fetch("MOXYSHELL", url) and not any(
-        urlsplit(url).path.startswith(path) for path in denied)
+            if key == "disallow":
+                denied.append(value)
+
+    # Deliberately conservative: an Allow never overrides a matching Disallow.
+    return lambda url: not any(urlsplit(url).path.startswith(path) for path in denied)
 
 
 class _Links(web._HTMLText):
@@ -102,6 +124,8 @@ def crawl(seed, *, max_pages=5, depth=1, timeout=15):
     seed = _url(seed)
     origin = "https://" + urlsplit(seed).netloc
     allowed = _robots(origin, timeout)
+    if not allowed(seed):
+        raise web.WebError("Selected seed is disallowed by the applicable MOXYSHELL robots.txt policy; no index created")
     queue = deque([(seed, 0)])
     seen = {seed}
     pages = []
@@ -182,6 +206,11 @@ def search(index, query, *, limit=5):
     path = scope.directory / name
     try:
         identity = ai_revise._identity(path.lstat())
+    except FileNotFoundError:
+        raise web.WebError("Local web index does not exist; complete a successful crawl first") from None
+    except OSError:
+        raise web.WebError("Could not inspect local web index") from None
+    try:
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         with os.fdopen(os.open(path, flags), "rb") as file:
             before = ai_revise._handle_state(os.fstat(file.fileno()))

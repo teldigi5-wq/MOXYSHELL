@@ -265,7 +265,7 @@ origin (up to 20 requests for pages, depth 0–2) and writes a new, bounded
 JSON text index. Offline search ranks keyword matches in that file without
 an API key, model, search service or network connection. It is not a global
 web search engine. The separate SearXNG integration is still optional.
-Crawls require a readable, supported robots.txt policy and may be refused
+Crawls require a readable robots.txt policy for the MOXYSHELL user agent and may be refused
 by sites or by the conservative policy; no redirects, scripts, cookies,
 query URLs, cross-origin crawling or automatic AI sharing. Indexes contain
 untrusted source excerpts and URLs; use a trusted local output directory.

@@ -45,6 +45,10 @@ recorded for the candidate commit.
 - M4.3a: native single-origin crawl and bounded local JSON text index.
   Require deterministic network-policy, file safety and offline query tests,
   a live permitted HTTPS crawl, Windows/Ubuntu CI and artifact validation.
+  Owner verified the initial Windows regression suite (1172 discovered,
+  6 skipped); live crawl found an overbroad robots group restriction and no
+  index was created. Group selection and missing-index diagnostics were
+  corrected; repeat live verification on the fix.
   No API fee, but network and storage costs remain; this is not global search.
 - M4.3b: optional named search providers with explicit credentials, quotas
   and provider selection; caching, health checks and richer extraction.

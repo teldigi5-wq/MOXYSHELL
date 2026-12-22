@@ -27,8 +27,13 @@ required for each run. No overwrite or index merge is performed.
 - Resolve and check public unicast addresses before each connection, then
   connect to a numeric address with hostname TLS verification.
 - Fetch robots.txt before crawling; refuse if unavailable, non-text, oversized
-  or containing unsupported wildcard, encoded path or rate directives.
-  Simple disallow prefixes are conservatively applied across agent groups.
+  or containing unsupported wildcard, encoded path or rate directives in the
+  applicable group. Case-insensitive MOXYSHELL groups are combined; wildcard
+  groups are used only if no MOXYSHELL group exists. Rules for other agents
+  do not block this crawler. Within applicable groups, simple disallow
+  prefixes win even over more specific Allow rules (conservative subset,
+  not full RFC 9309 matching). A denied seed is reported before content
+  retrieval; a missing index is reported separately from an invalid index.
 - At most 20 attempted content pages, depth 0–2, 200 seen links, one-second
   pause before each content request, per-request timeout 1–30 seconds.
   Socket and transfer limits are best effort; DNS can block and there is no

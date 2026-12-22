@@ -40,6 +40,45 @@ class CrawlTests(unittest.TestCase):
                 c.crawl(ROOT)
             self.assertEqual(get.call_count, 1)
 
+    def test_unrelated_agents_do_not_block_generic_crawl(self):
+        # Regression: unrelated crawler groups disallow the root.
+        policy = ("User-agent: OtherCrawler\nUser-agent: AnotherCrawler\nDisallow: /\n"
+                  "User-agent: *\nDisallow: /private\n")
+        with patch.object(c, "_get", side_effect=[("text/plain", policy), ("text/plain", "Python")]) as get, patch.object(c.time, "sleep"):
+            data, counts = c.crawl(ROOT)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(len(data["pages"]), 1)
+        self.assertEqual(counts, (1, 0, 0))
+
+    def test_matching_groups_combined_and_wildcard_fallback(self):
+        policy = ("User-agent: *\nDisallow: /\n"
+                  "User-agent: MOXYSHELL\nDisallow: /one\n"
+                  "User-agent: moxyshell\nDisallow: /two\n"
+                  "User-agent: Other\nDisallow: /*.zip\nCrawl-delay: 5\n")
+        with patch.object(c, "_get", return_value=("text/plain", policy)):
+            allowed = c._robots(ROOT, 10)
+        self.assertTrue(allowed(ROOT + "/"))
+        self.assertFalse(allowed(ROOT + "/one"))
+        self.assertFalse(allowed(ROOT + "/two"))
+
+    def test_seed_denied_no_index_and_clear_missing_index_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "demo.json"
+            policy = ("text/plain", "User-agent: *\nDisallow: /\n")
+            with patch.object(c, "_get", return_value=policy) as get:
+                with self.assertRaisesRegex(w.WebError, "seed is disallowed"):
+                    c.build(ROOT, path)
+                self.assertEqual(get.call_count, 1)
+            self.assertFalse(path.exists())
+            with self.assertRaisesRegex(w.WebError, "does not exist"):
+                c.search(path, "python")
+
+    def test_relevant_complex_rules_fail_closed(self):
+        for rule in ("Disallow: /*.zip", "Crawl-delay: 2", "Disallow: /%61", "Disallow: bad"):
+            with self.subTest(rule=rule), patch.object(c, "_get", return_value=("text/plain", "User-agent: MoxyShell\n" + rule)):
+                with self.assertRaises(w.WebError):
+                    c._robots(ROOT, 10)
+
     def test_unsafe_network_resolution(self):
         for ip in ("127.0.0.1", "10.0.0.1", "169.254.169.254", "224.0.0.1", "100.64.0.1"):
             records = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443)),
