@@ -78,6 +78,8 @@ moxyshell web-search "Python programming language"
 
 The default provider is Wikipedia, not a general web index. Results are unverified and never opened automatically. No MOXYSHELL API fee or account is required, but internet access and upstream availability/rate limits apply. [Web engine and offline indexing](docs/WEB_ENGINE.md) covers crawling, local search and optional self-hosted search.
 
+For a reviewed research session, run `moxyshell web-research "Python documentation"` and select up to three sources. It returns numbered, unverified evidence excerpts without AI or a new local index.
+
 ## What else can it do?
 
 - **Virtual shell:** 58 commands, autocomplete, history, themes, aliases, calculator, workspace presets and offline MoxyAI simulation.

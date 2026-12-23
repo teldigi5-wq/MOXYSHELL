@@ -4,6 +4,37 @@ MOXYSHELL can retrieve real public text with no search API or model. It can
 also query a separately running SearXNG instance; this is a distinct feature.
 A stopped search instance does not prevent a direct crawl.
 
+## Reviewed multi-source research
+
+```powershell
+python -m moxyshell web-research "Python virtual environments"
+```
+
+The interactive command searches Wikipedia by default, or a separately
+configured SearXNG instance via `--endpoint`. It displays eligible and
+unverified results; select one to three source numbers separated by
+commas, or press Enter to cancel. Only the selected source pages are
+retrieved, once each. Results retain the original displayed source IDs,
+URLs, exact query-term coverage and relevant extracted snippets. Partial
+failures are reported without losing successful sources; if all selected
+sources fail the command exits nonzero.
+
+This initial workflow is not an AI agent or an answer generator. It
+does not invent citations, send text to an AI endpoint, automatically
+follow links, retry failed pages, or persist source content. Selected
+pages require direct public HTTPS port 443, no query string or fragment,
+validated numeric endpoints and normal hostname TLS verification.
+Redirects and unsupported response types are refused. The existing
+512 KiB transfer and 6,000-character extraction limits apply per page.
+The timeout is 1-30 seconds per search or page request (socket and DNS
+limits are best effort). Search provider queries leave the machine; the
+provider's own privacy, cost, availability and rate limits apply.
+
+Wikipedia is a knowledge search, not a whole-web search engine. For
+general-web discovery, explicitly configure your trusted SearXNG
+instance. The next research milestone is optional source-sharing review
+and source-grounded synthesis with an explicitly chosen AI model.
+
 ## Usage
 
 The simple workflow uses a local managed directory and the latest managed index:
