@@ -51,12 +51,30 @@ and [release gates](PRODUCTION_READINESS.md).
 - Six terminal color themes
 - Categorized command reference
 - Command aliases
-- TAB autocomplete
+- Context-aware Tab autocomplete for virtual commands, paths, aliases and supported options
 - Keyboard history navigation
 - Interactive line editing
 - Windows and POSIX keyboard backends
 - Narrow-terminal rendering support
 - Read-only host OS, architecture, Python runtime and logical CPU information
+
+#### Tab completion
+
+In virtual mode, press Tab at the end of the input line in a supported
+interactive terminal. Examples (assuming `notes.txt` exists):
+
+- `cat not` completes a virtual filename; `cd` suggests directories.
+- `head -` suggests `-n`; the next argument is a count, not a file.
+- `echo hello | te` completes a piped command; `echo hello > not`
+  completes the virtual output path.
+- `which`, `theme`, `env` and `unalias` suggest relevant names.
+
+Ambiguous matches are listed and their common prefix is inserted when
+possible. Tab does not execute commands or access host files. Free-text
+positions such as the content of `write` or a `grep` pattern are not
+completed as paths. Explicit confirmation flags such as `--yes` are
+not suggested. Native mode uses the selected system shell's own
+completion engine and startup profile settings instead.
 
 ### MoxyAI
 

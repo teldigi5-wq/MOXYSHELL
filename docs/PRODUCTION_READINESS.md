@@ -55,12 +55,28 @@ Revised PR #51 passed all four CI jobs (run 51269582522), and owner Windows
 again passed 1,247 of 1,254 discovered tests (seven skips). Merged at
 `59298ad`; full interactive and macOS acceptance remain open.
 
-The next core command-assistance candidate supports preview targets for all
-resolved native shell families and a shell-family hint from normal native
-launches. Explicit target selection overrides the hint; the hint may become
-stale in a nested shell and does not authorize execution. Completion remains
-the selected native shell's responsibility. Regression and live local AI
-validation are required before merge.
+PR #52 integrated shell-aware AI command previews for resolved native shell
+families and a shell-family hint from normal native launches. Explicit target
+selection overrides the hint; the hint may become stale in a nested shell
+and does not authorize execution. Owner Windows 11 passed 1,250 of 1,257
+discovered tests (seven skips); a live local model correctly suggested
+`cls` from native CMD without executing it. All four PR checks passed
+(run 51271559655), merged at `804cb33`, and main CI passed
+(run 51272220304). Native completion remains the selected shell's
+responsibility.
+
+The context-aware virtual completion candidate uses command argument positions,
+leading text-command options, alias expansions, pipeline stages and redirection
+targets. It consults virtual files only, does not invoke handlers, and leaves
+free-text arguments and explicit confirmation flags alone. Automated editor
+tests exercise Tab input; native shell completion and live Windows/POSIX
+interactive validation remain separate acceptance checks. Nine new tests
+passed, along with the existing editor and pipeline integration tests.
+The restricted Windows development runner discovered 1,266 tests:
+1,251 passed, seven skipped, two failed and six errored in existing
+download/snapshot hard-link tests. An independent temporary-file hard-link
+probe returned access denied (WinError 5). No test was disabled or weakened.
+Require clean owner Windows and hosted CI results before merging.
 
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,

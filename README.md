@@ -58,7 +58,7 @@ pwd
 exit
 ```
 
-The output includes `hello.txt` and `/demo`. These files are virtual, not real files on your PC. Try `help` for the full command list.
+The output includes `hello.txt` and `/demo`. These files are virtual, not real files on your PC. Try `help` for the full command list. In supported interactive terminals, type `cat hel` and press Tab to complete the virtual filename; completion also understands common options, aliases and pipelines.
 
 ### 2. Use your real system shell
 
