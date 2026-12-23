@@ -64,10 +64,16 @@ python -m moxyshell web-research "Python virtual environments" --ai-profile loca
 ```
 
 The initial synthesis can propose one short additional query to address a
-gap or conflicting evidence. An empty or repeated query ends the session.
+gap or conflicting evidence. The model is instructed to prefer a concise
+keyword phrase rather than a conversational question. An empty or repeated
+query ends the session.
 The terminal previews the untrusted suggested query and search destination;
 only typing `SEARCH` sends it to the same configured provider. Check for
-personal information or misleading instructions before approving. Select up
+personal information or misleading instructions before approving. Type `EDIT`
+to replace the proposed query once; the replacement is validated and previewed
+again before a separate `SEARCH` confirmation. Enter cancels. Search diagnostics
+distinguish an empty candidate list from filtering of duplicate, previously
+attempted and ineligible URLs. Select up
 to three additional sources, or press Enter to keep the initial answer. A
 second `SEND` is required for synthesis of the original question and all
 successfully retrieved, displayed evidence. Source IDs stay distinct across

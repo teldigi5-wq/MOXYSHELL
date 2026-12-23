@@ -40,17 +40,30 @@ def _collect(query, results, *, provider, timeout, ai_profile, offset, attempted
     terms = crawl._query_terms(query, 5)
     eligible = []
     seen = set(attempted)
+    reviewed = invalid = previous = repeated = 0
     for result in results[:web.MAX_RESULTS]:
+        reviewed += 1
         try:
             key = _endpoint(result.url)
         except web.WebError:
+            invalid += 1
             continue
-        if key not in seen:
+        if key in attempted:
+            previous += 1
+        elif key in seen:
+            repeated += 1
+        else:
             eligible.append(result)
             seen.add(key)
     print(f"MOXYSHELL WEB RESEARCH - {provider} - unverified candidates")
+    if not reviewed:
+        print("Search returned no candidates. Try a shorter or more specific query in a new session.")
+        return 0, [], offset
+    if invalid or previous or repeated:
+        print(f"Candidates: {reviewed}; eligible: {len(eligible)}; previously attempted: {previous}; "
+              f"duplicate: {repeated}; ineligible URL: {invalid}.")
     if not eligible:
-        print("No eligible direct HTTPS sources; no pages opened.")
+        print("No new eligible direct HTTPS sources; no pages opened in this round.")
         return 0, [], offset
     for number, result in enumerate(eligible, offset + 1):
         print(f"[{number}] {safe_terminal_text(result.title, single_line=True)}")
@@ -100,6 +113,39 @@ def _collect(query, results, *, provider, timeout, ai_profile, offset, attempted
     return (0 if successes else 1), evidence, offset + len(eligible)
 
 
+def _same_query(left, right):
+    return " ".join(left.casefold().split()) == " ".join(right.casefold().split())
+
+
+def _approve_follow_up(suggestion, original, destination):
+    from moxyshell.services.research_synthesis import valid_follow_up_query
+
+    print("MOXYSHELL FOLLOW-UP - untrusted AI query suggestion")
+    print("Search destination: " + ascii(destination))
+    print("Exact query to send (escaped): " + ascii(suggestion))
+    print("Review for sensitive information. Only one additional search is allowed.")
+    try:
+        choice = input("Type SEARCH to send this query, EDIT to replace it, or Enter to skip: ")
+        if choice == "EDIT":
+            replacement = input("Enter a short keyword query (Enter skips): ")
+            if not valid_follow_up_query(replacement):
+                print("Invalid follow-up query; no additional search sent.")
+                return None
+            suggestion = replacement.strip()
+            if not suggestion or _same_query(suggestion, original):
+                print("No additional distinct query; no additional search sent.")
+                return None
+            print("Search destination: " + ascii(destination))
+            print("Exact edited query to send (escaped): " + ascii(suggestion))
+            choice = input("Type SEARCH to send the edited query, or Enter to skip: ")
+        if choice == "SEARCH":
+            return suggestion
+    except EOFError:
+        pass
+    print("Follow-up skipped. No additional search sent.")
+    return None
+
+
 def run(query, results, *, provider, timeout, ai_profile=None, ai_settings=None,
         follow_up_search=None, search_destination=None):
     attempted = set()
@@ -114,19 +160,11 @@ def run(query, results, *, provider, timeout, ai_profile=None, ai_settings=None,
         suggestion = research_synthesis.synthesize(query, evidence, ai_profile, ai_settings, follow_up=True)
         if suggestion is None:
             return 0
-        if not suggestion or " ".join(suggestion.casefold().split()) == " ".join(query.casefold().split()):
+        if not suggestion or _same_query(suggestion, query):
             print("No additional distinct query proposed; research complete.")
             return 0
-        print("MOXYSHELL FOLLOW-UP - untrusted AI query suggestion")
-        print("Search destination: " + ascii(search_destination or provider))
-        print("Exact query to send (escaped): " + ascii(suggestion))
-        print("Review for sensitive information. Only one additional search is allowed.")
-        try:
-            approved = input("Type SEARCH to send this query: ") == "SEARCH"
-        except EOFError:
-            approved = False
-        if not approved:
-            print("Follow-up skipped. No additional search sent.")
+        suggestion = _approve_follow_up(suggestion, query, search_destination or provider)
+        if suggestion is None:
             return 0
         status, extra, _ = _collect(suggestion, follow_up_search(suggestion), provider=provider,
                                     timeout=timeout, ai_profile=ai_profile, offset=offset,

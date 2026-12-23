@@ -94,7 +94,13 @@ recorded for the candidate commit.
   and validation against retrieved source IDs do not verify factual support.
   The next candidate adds one optional model-proposed follow-up query, exact
   SEARCH approval, stable source IDs and separate SEND approval for a second
-  synthesis. CI and live follow-up validation remain required before merge;
+  synthesis. Initial PR #50 CI passed (run 51264608855) and owner Windows
+  discovered 1,258 tests, 1,252 passed, six skipped. The first live run
+  retrieved three sources and synthesized claims, then received no new
+  eligible sources for the suggested conversational query. The revised
+  candidate requests concise queries, allows one explicitly reviewed edit,
+  and reports why candidates were excluded. Fresh CI and live two-round
+  validation remain required before merge;
   factual citation support verification and broader coverage remain open.
 - Native root/administrator mode: explicit interactive `--root` through
   Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.

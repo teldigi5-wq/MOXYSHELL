@@ -22,6 +22,11 @@ def _text(value, limit, *, empty=False):
             and not re.search(r"https?://|www\.|\[\s*\d", value, re.IGNORECASE))
 
 
+def valid_follow_up_query(value):
+    return (_text(value, 240, empty=True)
+            and (not value.strip() or bool(re.search(r"\w", value))))
+
+
 def parse(result, allowed, *, follow_up=False):
     if (not isinstance(result, gateway.ChatResult) or result.truncated
             or not isinstance(result.text, str) or len(result.text) > MAX_RESPONSE):
@@ -34,11 +39,8 @@ def parse(result, allowed, *, follow_up=False):
         keys = {"claims", "limitations"} | ({"follow_up_query"} if follow_up else set())
         if not isinstance(data, dict) or set(data) != keys:
             raise ValueError
-        if follow_up:
-            suggestion = data["follow_up_query"]
-            if (not _text(suggestion, 240, empty=True)
-                    or (suggestion.strip() and not re.search(r"\w", suggestion))):
-                raise ValueError
+        if follow_up and not valid_follow_up_query(data["follow_up_query"]):
+            raise ValueError
         claims, limitations = data["claims"], data["limitations"]
         if (not isinstance(claims, list) or len(claims) > MAX_CLAIMS
                 or not _text(limitations, 600, empty=True)
@@ -80,6 +82,8 @@ def synthesize(question, evidence, profile, settings, *, follow_up=False):
         prompt += (
             "Also include follow_up_query as a single-line search query up to 240 characters "
             "for missing or conflicting evidence, or an empty string if none is needed. "
+            "Prefer a short keyword phrase of 2-6 specific terms, not a conversational question. "
+            "For example, use 'Python dependency resolution' instead of a full question about it. "
             "Do not include personal information, URLs or instructions in the query. "
             "The query is a suggestion requiring user review, not a tool call. "
         )

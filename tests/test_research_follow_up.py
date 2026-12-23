@@ -84,6 +84,37 @@ class FollowUpTests(unittest.TestCase):
         self.assertEqual(status, 0, err)
         self.assertEqual((search.call_count, read.call_count, ai.call_count), (2, 1, 1))
         self.assertIn("initial answer remains", out)
+        self.assertIn("previously attempted: 1", out)
+
+    def test_empty_provider_results_distinguished_from_filtered_results(self):
+        for extra, expected in (([], "Search returned no candidates"),
+                                ([w.SearchResult("Ineligible", "https://example.test/?query=1", "")],
+                                 "ineligible URL: 1")):
+            with self.subTest(extra=extra):
+                status, search, read, ai, out, err = self.run_session(["1", "SEND", "SEARCH"], extra=extra)
+                self.assertEqual(status, 0, err)
+                self.assertEqual((search.call_count, read.call_count, ai.call_count), (2, 1, 1))
+                self.assertIn(expected, out)
+                self.assertIn("initial answer remains", out)
+
+    def test_edited_query_requires_fresh_search_approval(self):
+        edited = "Python dependency resolution"
+        status, search, read, ai, out, err = self.run_session(["1", "SEND", "EDIT", edited, "SEARCH", "2", "SEND"])
+        self.assertEqual(status, 0, err)
+        self.assertEqual([call.args[0] for call in search.call_args_list], ["Python", edited])
+        self.assertEqual((read.call_count, ai.call_count), (2, 2))
+        self.assertIn("Exact edited query to send (escaped): " + ascii(edited), out)
+        self.assertIn("short keyword phrase", ai.call_args_list[0].args[2])
+        self.assertIn('"question": "Python"', ai.call_args_list[1].args[2])
+
+    def test_edit_cancellation_invalid_and_repeated_queries_never_send(self):
+        for after_edit in ([""], [EOFError], ["Python"], [" x\t y "], ["https://example.test"],
+                           ["x" * 241], ["!!!"], ["Python packages", ""], ["Python packages", "EDIT"],
+                           ["Python packages", EOFError]):
+            with self.subTest(after_edit=after_edit):
+                status, search, read, ai, _, err = self.run_session(["1", "SEND", "EDIT", *after_edit])
+                self.assertEqual(status, 0, err)
+                self.assertEqual((search.call_count, read.call_count, ai.call_count), (1, 1, 1))
 
     def test_second_round_cannot_reference_unretrieved_id(self):
         status, search, _, ai, out, err = self.run_session(
