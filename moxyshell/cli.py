@@ -20,6 +20,7 @@ def main(argv=None):
     modes.add_argument("--root", action="store_true", help="explicitly request an administrator/root OS shell")
     parser.add_argument("--shell", choices=native.SHELL_CHOICES, help="select an installed native shell")
     parser.add_argument("--profiles", action="store_true", help="allow normal native shell startup profiles")
+    parser.add_argument("--compact", action="store_true", help="short native startup banner without host probes")
     commands = parser.add_subparsers(dest="command")
     ai = commands.add_parser("ai", help="ask an explicitly selected AI endpoint (text only)")
     chat = commands.add_parser("ai-chat", help="interactive text conversation with a selected AI endpoint")
@@ -128,7 +129,7 @@ def main(argv=None):
     integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
     args = parser.parse_args(argv)
 
-    if args.command and (args.virtual or args.native or args.root or args.shell is not None or args.profiles):
+    if args.command and (args.virtual or args.native or args.root or args.shell is not None or args.profiles or args.compact):
         parser.error("Use subcommands without shell mode or native shell options")
     if not args.command and not (args.virtual or args.native or args.root):
         preference = os.environ.get("MOXYSHELL_DEFAULT_MODE", "virtual")
@@ -137,6 +138,8 @@ def main(argv=None):
         args.native = preference == "native"
     if (args.shell is not None or args.profiles) and not args.native:
         parser.error("--shell and --profiles require native mode; root mode uses its fixed OS shell")
+    if args.compact and not args.native:
+        parser.error("--compact requires native mode")
 
     if args.command == "ai-audit":
         from moxyshell.services import ai_audit
@@ -405,14 +408,13 @@ def main(argv=None):
         if not native.interactive_terminal():
             print("Native mode requires an interactive terminal.", file=sys.stderr)
             return 2
-        from moxyshell.core.session import ShellSession
         from moxyshell.ui.banner import StartupBanner
         from moxyshell.ui.terminal import TerminalRenderer
         try:
             choice = args.shell or os.environ.get("MOXYSHELL_NATIVE_SHELL", "auto")
             shell = native.resolve_native_shell(choice=choice, profiles=args.profiles)
-            print(StartupBanner.render(
-                TerminalRenderer(), ShellSession(), None, native_shell=shell.label
+            print(StartupBanner.render_native(
+                TerminalRenderer(), shell.label, compact=args.compact
             ), flush=True)
             if args.profiles:
                 print("Normal shell startup settings are enabled by request; OS policy still applies.", flush=True)

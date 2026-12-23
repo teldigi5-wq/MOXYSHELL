@@ -21,6 +21,45 @@ Do not infer completion percentages or production readiness from the number
 of tests. Mark a gate complete only when the corresponding evidence is
 recorded for the candidate commit.
 
+### Core terminal priorities for Beta 1
+
+Optional web/research extensions are on hold; the merged basic search tools
+remain available. Complete the core milestones in this order:
+
+| Priority | Milestone | Acceptance evidence |
+| --- | --- | --- |
+| Critical | Native shell reliability | Real Windows, Ubuntu and macOS launch/exit, working directory, inherited environment, Ctrl+C recovery, resize and interactive profile behavior; explicit root authorization/cancellation |
+| Critical | Startup and responsiveness | Reproducible fresh-process and interactive startup measurements, no unrelated virtual-session initialization in native mode, documented resource use |
+| High | Completion and suggestions | Usable native-shell completion through the actual shell; virtual completion and AI-preview regression tests, no implicit execution |
+| High | Local AI coding assistance | Successful local model configuration and text/file previews, bounded failure recovery, explicit approval for edits, secrets excluded from shared inputs |
+| High | Install and upgrade | Verified distributions and clean installations, upgrade preservation, authenticated release and opt-in update workflow |
+
+The current native candidate adds an optional compact startup banner,
+preserves the existing full banner and real-system warning, and removes
+virtual-session construction from native startup. Real unprivileged shell
+handoff smoke tests exercise inherited stdin/stdout, directory, environment
+and exit code on the actual OS. These tests use pipes and directly call the
+native launcher, not the interactive CLI; they cannot establish terminal
+job control, resize, Ctrl+C or profile integration. Windows CMD and Windows
+PowerShell passed locally; Ubuntu and macOS coverage require CI or live
+owner testing. Full native acceptance remains open.
+
+PR #51 initial CI (run 51268657673) passed both Ubuntu jobs; both Windows
+jobs failed only the CMD cwd text comparison because the shell reported an
+equivalent short directory alias. Owner Windows 11 passed 1,247 of 1,254
+discovered tests (seven platform/optional skips) and launched compact and
+full PowerShell and compact CMD. The revised smoke test requires the actual
+shell to read an independently generated token from a relative file in the
+expected working directory; it no longer assumes a specific path spelling.
+Fresh CI is required before merge.
+
+Local Windows launcher timing (Python 3.12, nine alternating fresh-process
+samples per mode after warm-up, output redirected, host information enabled,
+real OS shell resolution but final handoff stubbed): full banner median
+436.3 ms (417.3-451.6 ms), compact median 175.6 ms (168.4-181.5 ms).
+These measurements cover the Python launcher and banner only, not time to
+the real interactive prompt or other machines.
+
 ### M4 incremental work
 
 - M4.1: explicit real HTTPS download; verify transport framing, size bounds,
@@ -85,11 +124,13 @@ recorded for the candidate commit.
   Owner Windows 1,244 discovered, 1,238 passed, six skipped; live
   retrieval of two selected sources succeeded. All four PR and merged
   main CI jobs passed (runs 51259764200 and 51260458339).
-  Optional source-grounded synthesis is the next candidate: exact SEND
-  approval, bounded structured claims, validation against retrieved source
-  IDs and explicit limitations. AI output is unverified and no instructions
-  from retrieved content are automatically executed. Follow-up search and
-  factual citation support verification remain open.
+  Optional source-grounded synthesis merged in PR #49 (244f964); all four
+  PR CI jobs and merged main CI passed (runs 51261990747 and 51263508673).
+  Owner Windows on main: 1,248 discovered, 1,242 passed, six skipped;
+  live local synthesis returned four referenced claims and limitations.
+  Follow-up research PR #50 remains unmerged and is on hold while native
+  terminal release gates take priority. AI output is unverified; citation
+  identifiers are checked but factual support is not independently verified.
 - Native root/administrator mode: explicit interactive `--root` through
   Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
   Root shell uses fixed system executables and OS authorization. Verify actual

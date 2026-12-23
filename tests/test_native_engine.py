@@ -101,3 +101,24 @@ class NativeEngineTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 2)
         self.assertIn("requires an interactive terminal", result.stderr)
+
+    def test_compact_native_skips_host_probe_and_keeps_warning(self):
+        shell = native.NativeShell("Bash", ("/bin/bash", "-i"))
+        with patch.object(native, "interactive_terminal", return_value=True), \
+                patch.object(native, "resolve_native_shell", return_value=shell), \
+                patch.object(native, "launch_native", return_value=23) as launch, \
+                patch("moxyshell.services.system_info.HostInfo.detect", side_effect=AssertionError("host probe")), \
+                patch("moxyshell.ui.terminal.TerminalRenderer.terminal_width", return_value=20), \
+                redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cli.main(["--native", "--compact"]), 23)
+            launch.assert_called_once_with(shell)
+            self.assertIn("Native / Real system", " ".join(output.getvalue().split()))
+            self.assertIn("change or delete real files", " ".join(output.getvalue().split()))
+            self.assertTrue(all(len(line) <= 19 for line in output.getvalue().splitlines()))
+
+    def test_compact_not_allowed_in_other_modes(self):
+        with patch.dict(os.environ, {"MOXYSHELL_DEFAULT_MODE": "virtual"}):
+            for args in (["--compact"], ["--root", "--compact"], ["--virtual", "--compact"], ["--compact", "doctor"]):
+                with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                    cli.main(args)
+                self.assertEqual(error.exception.code, 2)
