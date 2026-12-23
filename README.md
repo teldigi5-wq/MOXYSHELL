@@ -68,6 +68,8 @@ moxyshell --native
 
 MOXYSHELL selects Windows PowerShell on Windows and the supported OS/user shell on Linux or macOS. Type `exit` to return. To choose Command Prompt on Windows, use `moxyshell --native --shell cmd`.
 
+For a short startup banner without host diagnostics, use `moxyshell --native --compact`.
+
 Native commands run with your real user permissions and can change or delete real files. [Administrator/root mode](docs/USER_GUIDE.md#overview) is a separate explicit, OS-authorized option.
 
 ### 3. Search without an API key

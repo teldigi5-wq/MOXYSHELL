@@ -2,6 +2,7 @@
 import os
 from textwrap import wrap
 
+from moxyshell import __version__
 from moxyshell.services.system_info import HostInfo
 
 from moxyshell.ui.themes import ThemeManager
@@ -13,10 +14,23 @@ class StartupBanner:
 
     @staticmethod
     def render(renderer, session, command_count, *, native_shell=None):
+        return StartupBanner._render(renderer, session.theme, session.environment["VERSION"],
+                                     command_count, native_shell=native_shell)
 
-        palette = ThemeManager.get_theme(session.theme)
+    @staticmethod
+    def render_native(renderer, shell, *, compact=False):
+        if not compact:
+            return StartupBanner._render(renderer, "ember", __version__, None, native_shell=shell)
+        width = max(1, min(renderer.terminal_width() - 1, 72))
+        lines = (f"MOXYSHELL {__version__} | {shell} | Native / Real system",
+                 "Commands can change or delete real files. Type exit to leave.")
+        return "\n".join(line for text in lines for line in wrap(
+            safe_terminal_text(text, single_line=True), width=width))
 
-        version = session.environment["VERSION"]
+    @staticmethod
+    def _render(renderer, theme, version, command_count, *, native_shell=None):
+
+        palette = ThemeManager.get_theme(theme)
 
         width = max(
             1,
@@ -40,7 +54,7 @@ class StartupBanner:
                 )
 
         lines.append(
-            renderer.divider(session.theme)
+            renderer.divider(theme)
         )
 
 
@@ -133,7 +147,7 @@ class StartupBanner:
         )
 
         lines.append(
-            renderer.divider(session.theme)
+            renderer.divider(theme)
         )
 
         add(
@@ -179,7 +193,7 @@ class StartupBanner:
 
         if native_shell is not None:
             add("AI        : moxyshell ai (opt-in, text only)", palette.success)
-            lines.append(renderer.divider(session.theme))
+            lines.append(renderer.divider(theme))
             add("Real system: commands can change or delete real files.", palette.secondary, bold=True)
             add("Runs with your current user permissions. Type exit to leave.", palette.secondary)
         else:
@@ -194,7 +208,7 @@ class StartupBanner:
             )
 
             lines.append(
-                renderer.divider(session.theme)
+                renderer.divider(theme)
             )
 
             add(

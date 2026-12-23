@@ -311,7 +311,13 @@ remains the default unless the user explicitly configures native mode.
 ```powershell
 python -m moxyshell --native --shell cmd
 python -m moxyshell --native --shell pwsh --profiles
+python -m moxyshell --native --compact
 ```
+
+`--compact` keeps the shell name, version and real-system warning, without
+the full startup artwork or host diagnostic probes. It is native-only and
+does not change shell selection, permissions or profile behavior. The full
+banner remains the default.
 
 `--shell` chooses an installed shell by name; the platform default is `auto`.
 Windows auto mode prefers Windows PowerShell and falls back to system CMD

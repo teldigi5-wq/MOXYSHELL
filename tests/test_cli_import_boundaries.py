@@ -14,6 +14,20 @@ class CLIImportBoundaryTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_native_banner_does_not_construct_or_import_virtual_session(self):
+        self._probe("""
+import os, sys
+from unittest.mock import patch
+from moxyshell import cli
+from moxyshell.services import native
+shell = native.NativeShell("Bash", ("/bin/bash", "-i"))
+with patch.object(native, "interactive_terminal", return_value=True), patch.object(native, "resolve_native_shell", return_value=shell), patch.object(native, "launch_native", return_value=23), patch.dict(os.environ, {"MOXYSHELL_HIDE_HOST_INFO": "1"}):
+    assert cli.main(["--native"]) == 23
+    assert cli.main(["--native", "--compact"]) == 23
+assert "moxyshell.core.session" not in sys.modules
+assert "moxyshell.core.shell" not in sys.modules
+""")
+
     def test_version_and_help_do_not_import_virtual_shell(self):
         self._probe("""
 import sys
