@@ -418,7 +418,7 @@ def main(argv=None):
             ), flush=True)
             if args.profiles:
                 print("Normal shell startup settings are enabled by request; OS policy still applies.", flush=True)
-            return native.launch_native(shell)
+            return native.launch_selected(shell)
         except OSError as error:
             print(f"Native shell unavailable: {error}", file=sys.stderr)
             return 1

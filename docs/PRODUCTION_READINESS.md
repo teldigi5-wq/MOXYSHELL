@@ -51,7 +51,16 @@ discovered tests (seven platform/optional skips) and launched compact and
 full PowerShell and compact CMD. The revised smoke test requires the actual
 shell to read an independently generated token from a relative file in the
 expected working directory; it no longer assumes a specific path spelling.
-Fresh CI is required before merge.
+Revised PR #51 passed all four CI jobs (run 51269582522), and owner Windows
+again passed 1,247 of 1,254 discovered tests (seven skips). Merged at
+`59298ad`; full interactive and macOS acceptance remain open.
+
+The next core command-assistance candidate supports preview targets for all
+resolved native shell families and a shell-family hint from normal native
+launches. Explicit target selection overrides the hint; the hint may become
+stale in a nested shell and does not authorize execution. Completion remains
+the selected native shell's responsibility. Regression and live local AI
+validation are required before merge.
 
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,
