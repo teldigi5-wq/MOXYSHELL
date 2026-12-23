@@ -59,6 +59,21 @@ class NativeEngineTests(unittest.TestCase):
             self.assertEqual(native.launch_native(shell), 7)
         popen.assert_called_once_with(shell.argv, shell=False)
 
+    def test_normal_launch_sets_and_restores_shell_hint(self):
+        shell = native.NativeShell("Command Prompt", ("cmd.exe", "/D"))
+        def probe(selected):
+            self.assertEqual(selected, shell)
+            self.assertEqual(os.environ[native.ACTIVE_SHELL_ENV], "Command Prompt")
+            return 23
+        with patch.dict(os.environ, {native.ACTIVE_SHELL_ENV: "Bash"}), patch.object(native, "launch_native", side_effect=probe):
+            self.assertEqual(native.launch_selected(shell), 23)
+            self.assertEqual(os.environ[native.ACTIVE_SHELL_ENV], "Bash")
+        with patch.dict(os.environ), patch.object(native, "launch_native", side_effect=OSError("launch failed")):
+            os.environ.pop(native.ACTIVE_SHELL_ENV, None)
+            with self.assertRaises(OSError):
+                native.launch_selected(shell)
+            self.assertNotIn(native.ACTIVE_SHELL_ENV, os.environ)
+
     def test_default_mode_still_virtual(self):
         with patch.dict(os.environ, {"MOXYSHELL_DEFAULT_MODE": "virtual"}), patch("moxyshell.core.shell.MoxyShell") as virtual, patch.object(native, "launch_native") as launch:
             self.assertEqual(cli.main([]), 0)

@@ -14,6 +14,20 @@ class NativeShell:
 
 
 SHELL_CHOICES = ("auto", "powershell", "pwsh", "cmd", "bash", "zsh", "sh")
+ACTIVE_SHELL_ENV = "MOXYSHELL_ACTIVE_SHELL"
+
+
+def launch_selected(shell):
+    """Share a non-authoritative shell-family hint with unprivileged children."""
+    previous = os.environ.get(ACTIVE_SHELL_ENV)
+    os.environ[ACTIVE_SHELL_ENV] = shell.label
+    try:
+        return launch_native(shell)
+    finally:
+        if previous is None:
+            os.environ.pop(ACTIVE_SHELL_ENV, None)
+        else:
+            os.environ[ACTIVE_SHELL_ENV] = previous
 
 
 def _shell_for(name, path, profiles):

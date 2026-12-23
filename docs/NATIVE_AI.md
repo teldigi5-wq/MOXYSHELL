@@ -448,9 +448,20 @@ moxyshell ai-suggest --profile PROFILE_NAME --target linux-bash "Show available 
 Replace `PROFILE_NAME` with a saved profile. The same explicitly selected
 provider/model/key options as `ai` are supported. The preview uses a
 buffered request, even when the provider normally supports streaming.
-Use `--target` to specify a shell for another system: `windows-powershell`,
-`linux-bash`, `linux-sh`, `macos-zsh` or `macos-sh`. Otherwise the
-detected native shell family is used. No actual executable path,
+Use `--target` to specify a shell: `windows-powershell`, `windows-cmd`,
+`windows-pwsh`, `linux-bash`, `linux-zsh`, `linux-sh`, `linux-pwsh`,
+`macos-zsh`, `macos-bash`, `macos-sh` or `macos-pwsh`. Otherwise the
+normal MOXYSHELL native launcher supplies a shell-family hint to its children;
+outside a launched shell, the configured native shell preference or platform
+default is used. If you switch shells again inside that session, explicitly
+select `--target` because the hint may be stale. It is not a security or
+privilege check. For example, CMD uses `cls` to clear the screen:
+
+```powershell
+moxyshell ai-suggest --profile PROFILE_NAME --target windows-cmd "Clear the screen."
+```
+
+No actual executable path,
 current directory, environment data, local files or history is sent;
 the request contains the explicit task, target OS/shell and formatting
 instructions. Avoid entering secrets or private content, especially

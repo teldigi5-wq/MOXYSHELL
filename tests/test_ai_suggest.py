@@ -1,6 +1,7 @@
 """Offline command preview tests; no suggested command is ever executed."""
 import io
 import json
+import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
@@ -51,13 +52,40 @@ class SuggestionTests(unittest.TestCase):
 
     def test_target_mapping(self):
         for platform, label, target in (("win32", "Windows PowerShell", "windows-powershell"),
+                                        ("win32", "Command Prompt", "windows-cmd"),
+                                        ("win32", "PowerShell 7", "windows-pwsh"),
                                         ("linux", "Bash", "linux-bash"),
+                                        ("linux", "Zsh", "linux-zsh"),
+                                        ("linux", "PowerShell 7", "linux-pwsh"),
                                         ("linux", "POSIX sh", "linux-sh"),
                                         ("darwin", "Zsh", "macos-zsh"),
+                                        ("darwin", "Bash", "macos-bash"),
+                                        ("darwin", "PowerShell 7", "macos-pwsh"),
                                         ("darwin", "POSIX sh", "macos-sh")):
-            with self.subTest(target=target), patch.object(s.sys, "platform", platform), patch.object(
+            with self.subTest(target=target), patch.dict(os.environ, {native.ACTIVE_SHELL_ENV: ""}), patch.object(s.sys, "platform", platform), patch.object(
                     native, "resolve_native_shell", return_value=native.NativeShell(label, ("private-path",))):
                 self.assertEqual(s.detect_target(), target)
+
+    def test_launcher_hint_takes_precedence_over_configured_default(self):
+        with patch.object(s.sys, "platform", "win32"), patch.dict(os.environ, {
+            native.ACTIVE_SHELL_ENV: "Command Prompt", "MOXYSHELL_NATIVE_SHELL": "powershell"
+        }), patch.object(native, "resolve_native_shell") as resolve, patch.object(
+            p, "chat_response", return_value=reply("cls", "Clears the screen.")
+        ) as ask, redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(cli.main(["ai-suggest", "--model", "local", "Clear the screen"]), 0)
+            resolve.assert_not_called()
+            self.assertIn("Command Prompt (cmd.exe)", ask.call_args.args[2])
+            self.assertIn("  cls", output.getvalue())
+            self.assertIn("Not executed", output.getvalue())
+            self.assertEqual(cli.main(["ai-suggest", "--model", "local", "--target", "linux-bash", "Clear the screen"]), 0)
+            self.assertIn("Linux, using Bash", ask.call_args.args[2])
+
+    def test_invalid_hint_falls_back_to_configured_family(self):
+        with patch.object(s.sys, "platform", "linux"), patch.dict(os.environ, {
+            native.ACTIVE_SHELL_ENV: "Command Prompt", "MOXYSHELL_NATIVE_SHELL": "zsh"
+        }), patch.object(native, "resolve_native_shell", return_value=native.NativeShell("Zsh", ("/bin/zsh",))) as resolve:
+            self.assertEqual(s.detect_target(), "linux-zsh")
+            resolve.assert_called_once_with(choice="zsh")
 
     def test_prompt_contains_only_task_and_target_not_host_context(self):
         with patch.dict("os.environ", {"SECRET": "sensitive-secret"}):

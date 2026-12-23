@@ -1,5 +1,6 @@
 """Preview-only natural-language shell command suggestions. Never executes commands."""
 import json
+import os
 import sys
 from dataclasses import dataclass
 
@@ -7,10 +8,16 @@ from moxyshell.services import ai_gateway as gateway, ai_providers, native
 
 TARGETS = {
     "windows-powershell": ("Windows", "Windows PowerShell 5.1"),
+    "windows-cmd": ("Windows", "Command Prompt (cmd.exe)"),
+    "windows-pwsh": ("Windows", "PowerShell 7"),
     "linux-bash": ("Linux", "Bash"),
+    "linux-zsh": ("Linux", "Zsh"),
     "linux-sh": ("Linux", "POSIX sh"),
+    "linux-pwsh": ("Linux", "PowerShell 7"),
     "macos-zsh": ("macOS", "Zsh"),
+    "macos-bash": ("macOS", "Bash"),
     "macos-sh": ("macOS", "POSIX sh"),
+    "macos-pwsh": ("macOS", "PowerShell 7"),
 }
 MAX_TASK_CHARS = 4096
 MAX_RESPONSE_CHARS = 8192
@@ -27,21 +34,20 @@ class Suggestion:
 
 
 def detect_target():
-    """Resolve only the local shell family; no paths or identifiers are sent."""
-    shell = native.resolve_native_shell()
-    if sys.platform == "win32" and shell.label == "Windows PowerShell":
-        return "windows-powershell"
-    if sys.platform.startswith("linux"):
-        if shell.label == "Bash":
-            return "linux-bash"
-        if shell.label == "POSIX sh":
-            return "linux-sh"
-    if sys.platform == "darwin":
-        if shell.label == "Zsh":
-            return "macos-zsh"
-        if shell.label == "POSIX sh":
-            return "macos-sh"
-    raise gateway.AIError("Unknown native shell; specify --target explicitly")
+    """Prefer the launcher shell hint; never send a path or the environment."""
+    platform = ("windows" if sys.platform == "win32" else "linux" if sys.platform.startswith("linux")
+                else "macos" if sys.platform == "darwin" else "unknown")
+    labels = {"Windows PowerShell": "powershell", "Command Prompt": "cmd", "PowerShell 7": "pwsh",
+              "Bash": "bash", "Zsh": "zsh", "POSIX sh": "sh"}
+    label = os.environ.get(native.ACTIVE_SHELL_ENV)
+    target = f"{platform}-{labels.get(label, '')}"
+    if target in TARGETS:
+        return target
+    shell = native.resolve_native_shell(choice=os.environ.get("MOXYSHELL_NATIVE_SHELL", "auto"))
+    target = f"{platform}-{labels.get(shell.label, '')}"
+    if target not in TARGETS:
+        raise gateway.AIError("Unknown native shell; specify --target explicitly")
+    return target
 
 
 def _unique_object(pairs):
