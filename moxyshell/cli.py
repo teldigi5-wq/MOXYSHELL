@@ -44,6 +44,7 @@ def main(argv=None):
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
     search = commands.add_parser("web-search", help="keyless Wikipedia search by default; optional SearXNG")
     research = commands.add_parser("web-research", help="search and review public source excerpts without AI")
+    research.add_argument("--ai-profile", help="optional saved AI profile; SEND approval required for synthesis")
     for command in (search, research):
         command.add_argument("query")
         command.add_argument("--provider", choices=("searxng", "wikipedia"),
@@ -184,6 +185,11 @@ def main(argv=None):
                         raise web_info.WebError("Research timeout must be 1-30 seconds per request")
                     from moxyshell.services import web_crawl
                     web_crawl._query_terms(args.query, args.limit)
+                    research_profile = research_settings = None
+                    if args.ai_profile is not None:
+                        from moxyshell.services import ai_profiles, research_synthesis
+                        research_profile = ai_profiles.ProfileStore().get(args.ai_profile)
+                        research_settings = research_synthesis.options(research_profile, args.timeout)
                 provider = args.provider or ("searxng" if args.endpoint is not None else "wikipedia")
                 if provider == "wikipedia":
                     if args.endpoint is not None:
@@ -198,12 +204,13 @@ def main(argv=None):
                     label = "SearXNG"
                 if args.command == "web-research":
                     from moxyshell.services import web_research
-                    return web_research.run(args.query, results, provider=label, timeout=args.timeout)
+                    return web_research.run(args.query, results, provider=label, timeout=args.timeout,
+                                            ai_profile=research_profile, ai_settings=research_settings)
                 print(web_info.render_search(results, provider=label))
             else:
                 print(web_info.render_page(web_info.read_page(args.url, timeout=args.timeout)))
             return 0
-        except web_info.WebError as error:
+        except ai_gateway.AIError as error:
             print(f"Web error: {error}", file=sys.stderr)
             return 1
         except KeyboardInterrupt:

@@ -35,7 +35,7 @@ def _read(url, timeout):
     return web.Page(url, text, truncated)
 
 
-def run(query, results, *, provider, timeout):
+def run(query, results, *, provider, timeout, ai_profile=None, ai_settings=None):
     terms = crawl._query_terms(query, 5)
     eligible = []
     seen = set()
@@ -55,7 +55,11 @@ def run(query, results, *, provider, timeout):
         print(f"[{number}] {safe_terminal_text(result.title, single_line=True)}")
         print("    " + ascii(result.url))
         print("    " + safe_terminal_text(result.snippet, single_line=True))
-    print("Only selected public sources will be contacted. No AI request, saved index, or automatic link following.")
+    print("Only selected public sources will be contacted. No saved index or automatic link following.")
+    if ai_profile is None:
+        print("No AI request.")
+    else:
+        print("AI synthesis requires separate SEND approval after retrieval.")
     try:
         numbers = _selection(input("Choose up to 3 sources (e.g. 1,2; Enter cancels): "), len(eligible))
     except EOFError:
@@ -65,6 +69,7 @@ def run(query, results, *, provider, timeout):
         return 0
     print("MOXYSHELL RESEARCH EVIDENCE - unverified extracted text")
     successes = 0
+    evidence = []
     for number in numbers:
         result = eligible[number - 1]
         print(f"[{number}] {safe_terminal_text(result.title, single_line=True)}")
@@ -78,13 +83,19 @@ def run(query, results, *, provider, timeout):
                                       "truncated": page.truncated}], terms)
         if ranked:
             coverage, _, _, snippet, _ = ranked[0]
-            print(f"Matched {coverage}/{len(terms)} query terms: "
-                  + safe_terminal_text(snippet, single_line=True))
+            excerpt = safe_terminal_text(snippet, single_line=True)
+            print(f"Matched {coverage}/{len(terms)} query terms: " + excerpt)
         else:
-            print("No exact query-term match in excerpt; opening text: "
-                  + safe_terminal_text(page.text[:480], single_line=True))
+            excerpt = safe_terminal_text(page.text[:480], single_line=True)
+            print("No exact query-term match in excerpt; opening text: " + excerpt)
         if page.truncated:
             print("Source extraction was truncated.")
+        evidence.append((number, page.url, excerpt, page.truncated))
         successes += 1
     print(f"Retrieved {successes}/{len(numbers)} selected sources. Excerpts are not verified answers.")
-    return 0 if successes else 1
+    if not successes:
+        return 1
+    if ai_profile is not None:
+        from moxyshell.services import research_synthesis
+        return research_synthesis.run(query, evidence, ai_profile, ai_settings)
+    return 0
