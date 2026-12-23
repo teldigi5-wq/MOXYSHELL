@@ -43,12 +43,14 @@ def main(argv=None):
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
     search = commands.add_parser("web-search", help="keyless Wikipedia search by default; optional SearXNG")
-    search.add_argument("query")
-    search.add_argument("--provider", choices=("searxng", "wikipedia"),
-                        help="default Wikipedia, or SearXNG when --endpoint is supplied")
-    search.add_argument("--endpoint", help="SearXNG origin (HTTPS or literal loopback HTTP); required for SearXNG")
-    search.add_argument("--limit", type=int, default=5, help="1–10 results")
-    search.add_argument("--timeout", type=float, default=30)
+    research = commands.add_parser("web-research", help="search and review public source excerpts without AI")
+    for command in (search, research):
+        command.add_argument("query")
+        command.add_argument("--provider", choices=("searxng", "wikipedia"),
+                             help="default Wikipedia, or SearXNG when --endpoint is supplied")
+        command.add_argument("--endpoint", help="SearXNG origin (HTTPS or literal loopback HTTP); required for SearXNG")
+        command.add_argument("--limit", type=int, default=5, help="1–10 results")
+        command.add_argument("--timeout", type=float, default=30)
     read = commands.add_parser("web-read", help="retrieve bounded text from a user-selected HTTPS page")
     read.add_argument("url")
     read.add_argument("--timeout", type=float, default=30)
@@ -171,22 +173,33 @@ def main(argv=None):
         except KeyboardInterrupt:
             return 130
 
-    if args.command in ("web-search", "web-read"):
+    if args.command in ("web-search", "web-research", "web-read"):
         from moxyshell.services import web_info
         try:
-            if args.command == "web-search":
+            if args.command in ("web-search", "web-research"):
+                if args.command == "web-research":
+                    if not native.interactive_terminal():
+                        raise web_info.WebError("Research requires an interactive terminal to select sources")
+                    if not 1 <= args.timeout <= 30:
+                        raise web_info.WebError("Research timeout must be 1-30 seconds per request")
+                    from moxyshell.services import web_crawl
+                    web_crawl._query_terms(args.query, args.limit)
                 provider = args.provider or ("searxng" if args.endpoint is not None else "wikipedia")
                 if provider == "wikipedia":
                     if args.endpoint is not None:
                         raise web_info.WebError("Wikipedia uses its fixed official HTTPS endpoint; omit --endpoint")
                     from moxyshell.services import web_search
-                    print(web_info.render_search(web_search.wikipedia(args.query, limit=args.limit,
-                                                                      timeout=args.timeout), provider="Wikipedia"))
+                    results = web_search.wikipedia(args.query, limit=args.limit, timeout=args.timeout)
+                    label = "Wikipedia"
                 else:
                     if args.endpoint is None:
                         raise web_info.WebError("SearXNG search requires --endpoint; omit --provider for free Wikipedia knowledge search")
-                    print(web_info.render_search(web_info.search(args.query, args.endpoint,
-                                                                 limit=args.limit, timeout=args.timeout)))
+                    results = web_info.search(args.query, args.endpoint, limit=args.limit, timeout=args.timeout)
+                    label = "SearXNG"
+                if args.command == "web-research":
+                    from moxyshell.services import web_research
+                    return web_research.run(args.query, results, provider=label, timeout=args.timeout)
+                print(web_info.render_search(results, provider=label))
             else:
                 print(web_info.render_page(web_info.read_page(args.url, timeout=args.timeout)))
             return 0

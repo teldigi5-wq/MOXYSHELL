@@ -81,8 +81,10 @@ recorded for the candidate commit.
     clock timestamp. Controlled timestamps and explicit tie coverage remove
     the test assumption. Owner confirmed f7108be: 1,225 discovered / 6 skipped,
     all remaining tests passed. PR #41 all four CI jobs passed (run 51042831645).
-- M4.3c: multi-source AI research with source-sharing approval and citation
-  validation; no automatic execution of retrieved instructions.
+- M4.3c: initial reviewed multi-source evidence collection (candidate):
+  search, explicit source selection, public-only bounded reads and indexed
+  excerpts; optional AI source-sharing approval and citation validation
+  remain future work. No automatic execution of retrieved instructions.
 - Native root/administrator mode: explicit interactive `--root` through
   Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
   Root shell uses fixed system executables and OS authorization. Verify actual
@@ -130,6 +132,11 @@ recorded for the candidate commit.
   discovered, 1,232 passed, six skipped, zero failures/errors (27.406 s).
   The updated PR #46 combined source passed all four CI jobs (run
   51054736523) before merge. This is owner-reported test evidence.
+- PR #47 ranking optimization: owner Windows 1,239 discovered, 1,233
+  passed, six skipped, zero failures (27.462 s); live two-index search
+  returned five unique pages using FTS5. All four PR CI jobs passed
+  (run 51056566294); merged at `6f71568`. Exact ranking-only performance
+  evidence is in WEB_ENGINE.md.
 - Direct source installation: the combined security/onboarding candidate
   (tree `2245470004e79b06955c198236527607b5f5da6e`, refreshed PR #46)
   passed an offline Windows/Python 3.12 build and distribution integrity
