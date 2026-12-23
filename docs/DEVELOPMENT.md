@@ -98,7 +98,7 @@ in an isolated environment and repeats the complete regression suite.
 - [x] Local Windows main source archive and source-derived wheel built offline;
   integrity passed (wheel 92 files, source archive 183 files); separate clean
   venv installed the wheel and passed version, package identity and CLI smoke.
-- [ ] Verify direct isolated installation from the source distribution separately.
+- [x] Direct offline source-distribution installation in an empty Windows venv with pre-provisioned build tooling passed for the combined security/onboarding tree. See [method and limitations](PRODUCTION_READINESS.md).
 - [x] Windows upgrade from the actual published v0.1.0 wheel at beta preparation commit 7c6daac preserved the original file, alias and snapshot hash.
 - [x] Repeat upgrade smoke check against main candidate 9e1dcda with the local v0.1.0 wheel matching its saved SHA-256: original virtual file and alias restored, saved snapshot hash unchanged. This is local artifact consistency evidence, not fresh remote provenance verification.
 - [ ] Complete independent security review and resolve release-blocking findings.

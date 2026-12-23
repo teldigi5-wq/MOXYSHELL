@@ -40,7 +40,22 @@ It derives an in-memory SQLite FTS5 candidate table when available; unsupported
 SQLite builds or SQLite errors fall back to equivalent exact keyword matching.
 Ranking is unchanged. The local corpus is bounded to 128 indexes, 2,560 pages
 and 64 MiB of JSON input, and an invalid snapshot fails the search explicitly.
-No persistent SQLite cache or measured speed improvement is claimed.
+No persistent SQLite cache or end-to-end speed improvement is claimed.
+
+The ranking path stores only matching word positions, skips repeated
+identical context windows, and stops after the earliest maximum possible
+snippet score. Counts, exact Unicode case-folded matching, result order,
+snippet text and tie rules remain unchanged. A deterministic reference
+parity test covers sparse and dense results, Unicode and repeated words.
+
+Local synthetic ranking-only measurements (Windows/Python 3.12, seven
+alternating repetitions per workload after warm-up, compared with
+`4859977`) found median sparse 400-page search 21.42 to 21.57 ms, dense
+diverse 120-page search 115.64 to 108.00 ms and dense repetitive 120-page
+search 199.09 to 181.20 ms. Exact result parity held in each run.
+These exclude file loading, FTS5 construction, startup and network
+latency; the sparse case is essentially unchanged. Validate against
+larger real-world workloads before choosing a different index engine.
 
 Advanced usage remains available in an existing trusted local directory:
 

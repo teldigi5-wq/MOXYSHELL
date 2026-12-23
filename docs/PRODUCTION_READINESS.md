@@ -122,6 +122,44 @@ recorded for the candidate commit.
   isolated sdist install, independent security review, macOS/live profile
   checks, performance and release acceptance remain pending. No beta tag or
   publication.
+- Security follow-up: PR #45 passed all four Windows/Ubuntu CI jobs
+  (run 51052926918). The owner confirmed live Python.org crawl and offline
+  lookup succeeded; the PR merged at 0bc7441. This is targeted hardening
+  and does not substitute for independent review.
+- Consolidated owner Windows verification on main `4859977`: 1,238 tests
+  discovered, 1,232 passed, six skipped, zero failures/errors (27.406 s).
+  The updated PR #46 combined source passed all four CI jobs (run
+  51054736523) before merge. This is owner-reported test evidence.
+- Direct source installation: the combined security/onboarding candidate
+  (tree `2245470004e79b06955c198236527607b5f5da6e`, refreshed PR #46)
+  passed an offline Windows/Python 3.12 build and distribution integrity
+  check (92 wheel files, 185 source archive files). A disposable venv with
+  no MOXYSHELL installed was provisioned offline with existing pip 25.0.1,
+  setuptools 84.2.1, wheel 0.48.0 and packaging 26.4, then
+  `pip install --no-index --no-deps --no-build-isolation <sdist>`
+  built and installed directly from the verified archive. Package identity,
+  version 0.2.0b1, zero runtime dependencies, pip check, console entry point,
+  help and virtual workspace smoke passed. This establishes an isolated
+  target install with pre-provisioned build tooling, not an online clean
+  build-dependency resolution or fresh artifact provenance check.
+- Offline diagnostic performance on that installed candidate: 20 fresh
+  processes with host probes hidden on the local Windows test environment;
+  wall time min/median/max 163.1/174.7/192.0 ms, median child CPU 125.0 ms,
+  max measured child peak RAM 23.40 MiB (20/20 memory samples), zero AI
+  requests. This is a local diagnostic measurement, not a comparison with
+  other terminals, interactive idle, sustained workload or online latency.
+  Native interactive and longer-running performance checks remain pending.
+- Synthetic offline index workload on the same installed candidate:
+  20 snapshots, 400 unique pages, 200 generated words per page and a
+  two-term query present on 20 pages. Seven alternating in-process
+  repetitions after warm-up yielded median FTS5 96.6 ms (95.4?99.0)
+  versus exact Python fallback 69.1 ms (67.4?70.9). Ranked output matched
+  exactly. The in-memory FTS table is rebuilt for each search; this workload
+  shows that the current candidate filter is not necessarily faster.
+  Benchmark dense and sparse queries, larger corpora and fresh processes
+  before choosing adaptive or persistent acceleration. No online search
+  performance claim follows from these synthetic measurements.
+
 - M4.4–M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.
