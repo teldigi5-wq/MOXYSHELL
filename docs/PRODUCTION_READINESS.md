@@ -44,6 +44,15 @@ job control, resize, Ctrl+C or profile integration. Windows CMD and Windows
 PowerShell passed locally; Ubuntu and macOS coverage require CI or live
 owner testing. Full native acceptance remains open.
 
+PR #51 initial CI (run 51268657673) passed both Ubuntu jobs; both Windows
+jobs failed only the CMD cwd text comparison because the shell reported an
+equivalent short directory alias. Owner Windows 11 passed 1,247 of 1,254
+discovered tests (seven platform/optional skips) and launched compact and
+full PowerShell and compact CMD. The revised smoke test requires the actual
+shell to read an independently generated token from a relative file in the
+expected working directory; it no longer assumes a specific path spelling.
+Fresh CI is required before merge.
+
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,
 real OS shell resolution but final handoff stubbed): full banner median
