@@ -81,10 +81,15 @@ recorded for the candidate commit.
     clock timestamp. Controlled timestamps and explicit tie coverage remove
     the test assumption. Owner confirmed f7108be: 1,225 discovered / 6 skipped,
     all remaining tests passed. PR #41 all four CI jobs passed (run 51042831645).
-- M4.3c: initial reviewed multi-source evidence collection (candidate):
-  search, explicit source selection, public-only bounded reads and indexed
-  excerpts; optional AI source-sharing approval and citation validation
-  remain future work. No automatic execution of retrieved instructions.
+- M4.3c: reviewed multi-source evidence collection merged in PR #48.
+  Owner Windows 1,244 discovered, 1,238 passed, six skipped; live
+  retrieval of two selected sources succeeded. All four PR and merged
+  main CI jobs passed (runs 51259764200 and 51260458339).
+  Optional source-grounded synthesis is the next candidate: exact SEND
+  approval, bounded structured claims, validation against retrieved source
+  IDs and explicit limitations. AI output is unverified and no instructions
+  from retrieved content are automatically executed. Follow-up search and
+  factual citation support verification remain open.
 - Native root/administrator mode: explicit interactive `--root` through
   Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
   Root shell uses fixed system executables and OS authorization. Verify actual

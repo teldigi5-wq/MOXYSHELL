@@ -19,8 +19,8 @@ URLs, exact query-term coverage and relevant extracted snippets. Partial
 failures are reported without losing successful sources; if all selected
 sources fail the command exits nonzero.
 
-This initial workflow is not an AI agent or an answer generator. It
-does not invent citations, send text to an AI endpoint, automatically
+By default this workflow is not an AI agent or an answer generator. It
+does not send text to an AI endpoint, automatically
 follow links, retry failed pages, or persist source content. Selected
 pages require direct public HTTPS port 443, no query string or fragment,
 validated numeric endpoints and normal hostname TLS verification.
@@ -32,8 +32,31 @@ provider's own privacy, cost, availability and rate limits apply.
 
 Wikipedia is a knowledge search, not a whole-web search engine. For
 general-web discovery, explicitly configure your trusted SearXNG
-instance. The next research milestone is optional source-sharing review
-and source-grounded synthesis with an explicitly chosen AI model.
+instance. Optional source-grounded synthesis uses an explicitly saved AI profile:
+
+```powershell
+python -m moxyshell web-research "Python virtual environments" --ai-profile local
+```
+
+Use `ai-profile list` to see saved profiles; configure a model first
+using [native AI documentation](NATIVE_AI.md). The search provider
+selection is independent of the AI profile. After retrieval the command
+shows the exact escaped prompt, selected endpoint and model. Only typing
+`SEND` sends one text-only request containing the question and the
+already displayed excerpts (no separate URL metadata). Cancelling
+leaves the evidence visible without an AI request. No AI request occurs
+if all retrievals fail.
+
+The response must be a bounded JSON object containing a list of claims
+with nonempty, distinct valid source IDs and a limitations field. Missing, unknown or
+ambiguous IDs, including IDs of failed sources, malformed responses and
+truncated model output are rejected. The terminal renders numbered
+references from the retrieved source URLs, not model-generated links.
+Citation validation checks identifiers, not whether an excerpt actually
+supports a claim. Answers remain unverified. Follow-up search remains
+a separate future milestone. Local models need a separately installed
+and running inference service; cloud providers may charge or rate-limit
+requests.
 
 ## Usage
 
