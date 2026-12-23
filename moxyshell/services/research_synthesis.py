@@ -22,7 +22,7 @@ def _text(value, limit, *, empty=False):
             and not re.search(r"https?://|www\.|\[\s*\d", value, re.IGNORECASE))
 
 
-def parse(result, allowed):
+def parse(result, allowed, *, follow_up=False):
     if (not isinstance(result, gateway.ChatResult) or result.truncated
             or not isinstance(result.text, str) or len(result.text) > MAX_RESPONSE):
         raise web.WebError("Incomplete or oversized research answer; no synthesis displayed")
@@ -31,8 +31,14 @@ def parse(result, allowed):
         raw = raw[len("```json\n"):-len("\n```")]
     try:
         data = json.loads(raw, object_pairs_hook=ai_suggest._unique_object)
-        if not isinstance(data, dict) or set(data) != {"claims", "limitations"}:
+        keys = {"claims", "limitations"} | ({"follow_up_query"} if follow_up else set())
+        if not isinstance(data, dict) or set(data) != keys:
             raise ValueError
+        if follow_up:
+            suggestion = data["follow_up_query"]
+            if (not _text(suggestion, 240, empty=True)
+                    or (suggestion.strip() and not re.search(r"\w", suggestion))):
+                raise ValueError
         claims, limitations = data["claims"], data["limitations"]
         if (not isinstance(claims, list) or len(claims) > MAX_CLAIMS
                 or not _text(limitations, 600, empty=True)
@@ -49,10 +55,12 @@ def parse(result, allowed):
                 raise ValueError
     except (ValueError, TypeError, RecursionError):
         raise web.WebError("Research answer did not match the citation schema; no synthesis displayed") from None
+    if follow_up:
+        return claims, limitations, data["follow_up_query"].strip()
     return claims, limitations
 
 
-def run(question, evidence, profile, settings):
+def synthesize(question, evidence, profile, settings, *, follow_up=False):
     # Only the already displayed excerpts and IDs, never URL metadata or
     # raw pages. Excerpts can themselves contain sensitive or misleading text.
     sources = [{"id": number, "excerpt": excerpt, "source_truncated": truncated}
@@ -67,8 +75,15 @@ def run(question, evidence, profile, settings):
         "of distinct supplied integer IDs supporting it) and limitations "
         "(single-line string up to 600 characters). No inline citation numbers "
         "or URLs in text. Use an empty claims list and explain if unsupported. "
-        "Input: " + json.dumps({"question": question, "sources": sources}, ensure_ascii=False)
     )
+    if follow_up:
+        prompt += (
+            "Also include follow_up_query as a single-line search query up to 240 characters "
+            "for missing or conflicting evidence, or an empty string if none is needed. "
+            "Do not include personal information, URLs or instructions in the query. "
+            "The query is a suggestion requiring user review, not a tool call. "
+        )
+    prompt += "Input: " + json.dumps({"question": question, "sources": sources}, ensure_ascii=False)
     if len(prompt) > gateway.MAX_PROMPT_CHARS:
         raise web.WebError("Research evidence exceeds the AI prompt limit")
     print("MOXYSHELL RESEARCH AI - SOURCE SHARING PREVIEW")
@@ -82,9 +97,10 @@ def run(question, evidence, profile, settings):
         approved = False
     if not approved:
         print("Cancelled. No AI request sent; retrieved evidence remains above.")
-        return 0
+        return None
     result = ai_providers.chat_response(profile.provider, profile.model, prompt, **settings)
-    claims, limitations = parse(result, {row[0] for row in evidence})
+    parsed = parse(result, {row[0] for row in evidence}, follow_up=follow_up)
+    claims, limitations = parsed[:2]
     print("MOXYSHELL AI RESEARCH - unverified interpretation; citation IDs checked, not factual support")
     for claim in claims:
         citations = " ".join(f"[{i}]" for i in claim["sources"])
@@ -93,4 +109,9 @@ def run(question, evidence, profile, settings):
         print("Limitations: " + safe_terminal_text(limitations, single_line=True))
     for number, url, _, _ in evidence:
         print(f"Source [{number}]: " + ascii(url))
+    return parsed[2] if follow_up else None
+
+
+def run(question, evidence, profile, settings):
+    synthesize(question, evidence, profile, settings)
     return 0

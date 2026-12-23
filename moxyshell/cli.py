@@ -43,8 +43,10 @@ def main(argv=None):
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
     search = commands.add_parser("web-search", help="keyless Wikipedia search by default; optional SearXNG")
-    research = commands.add_parser("web-research", help="search and review public source excerpts without AI")
+    research = commands.add_parser("web-research", help="review public source excerpts; optional AI synthesis")
     research.add_argument("--ai-profile", help="optional saved AI profile; SEND approval required for synthesis")
+    research.add_argument("--follow-up", action="store_true",
+                          help="suggest one additional search with approval; requires --ai-profile")
     for command in (search, research):
         command.add_argument("query")
         command.add_argument("--provider", choices=("searxng", "wikipedia"),
@@ -186,6 +188,8 @@ def main(argv=None):
                     from moxyshell.services import web_crawl
                     web_crawl._query_terms(args.query, args.limit)
                     research_profile = research_settings = None
+                    if args.follow_up and args.ai_profile is None:
+                        raise web_info.WebError("--follow-up requires --ai-profile")
                     if args.ai_profile is not None:
                         from moxyshell.services import ai_profiles, research_synthesis
                         research_profile = ai_profiles.ProfileStore().get(args.ai_profile)
@@ -195,17 +199,22 @@ def main(argv=None):
                     if args.endpoint is not None:
                         raise web_info.WebError("Wikipedia uses its fixed official HTTPS endpoint; omit --endpoint")
                     from moxyshell.services import web_search
-                    results = web_search.wikipedia(args.query, limit=args.limit, timeout=args.timeout)
+                    def search_query(query):
+                        return web_search.wikipedia(query, limit=args.limit, timeout=args.timeout)
                     label = "Wikipedia"
                 else:
                     if args.endpoint is None:
                         raise web_info.WebError("SearXNG search requires --endpoint; omit --provider for free Wikipedia knowledge search")
-                    results = web_info.search(args.query, args.endpoint, limit=args.limit, timeout=args.timeout)
+                    def search_query(query):
+                        return web_info.search(query, args.endpoint, limit=args.limit, timeout=args.timeout)
                     label = "SearXNG"
+                results = search_query(args.query)
                 if args.command == "web-research":
                     from moxyshell.services import web_research
                     return web_research.run(args.query, results, provider=label, timeout=args.timeout,
-                                            ai_profile=research_profile, ai_settings=research_settings)
+                                            ai_profile=research_profile, ai_settings=research_settings,
+                                            follow_up_search=search_query if args.follow_up else None,
+                                            search_destination=args.endpoint or "en.wikipedia.org")
                 print(web_info.render_search(results, provider=label))
             else:
                 print(web_info.render_page(web_info.read_page(args.url, timeout=args.timeout)))

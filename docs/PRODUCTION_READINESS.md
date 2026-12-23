@@ -85,11 +85,17 @@ recorded for the candidate commit.
   Owner Windows 1,244 discovered, 1,238 passed, six skipped; live
   retrieval of two selected sources succeeded. All four PR and merged
   main CI jobs passed (runs 51259764200 and 51260458339).
-  Optional source-grounded synthesis is the next candidate: exact SEND
-  approval, bounded structured claims, validation against retrieved source
-  IDs and explicit limitations. AI output is unverified and no instructions
-  from retrieved content are automatically executed. Follow-up search and
-  factual citation support verification remain open.
+  Optional source-grounded synthesis merged in PR #49 (244f964); all four
+  PR CI jobs passed (run 51261990747), and merged main CI passed
+  (run 51263508673). Owner Windows 1,248 discovered,
+  1,242 passed, six skipped on the merged main; live local Ollama synthesis
+  successfully retrieved two selected sources and rendered four cited
+  claims and limitations. Exact SEND approval, bounded structured claims
+  and validation against retrieved source IDs do not verify factual support.
+  The next candidate adds one optional model-proposed follow-up query, exact
+  SEARCH approval, stable source IDs and separate SEND approval for a second
+  synthesis. CI and live follow-up validation remain required before merge;
+  factual citation support verification and broader coverage remain open.
 - Native root/administrator mode: explicit interactive `--root` through
   Windows UAC or POSIX sudo, with no elevated Python relaunch or AI execution.
   Root shell uses fixed system executables and OS authorization. Verify actual

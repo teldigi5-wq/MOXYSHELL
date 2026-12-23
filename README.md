@@ -80,6 +80,8 @@ The default provider is Wikipedia, not a general web index. Results are unverifi
 
 For a reviewed research session, run `moxyshell web-research "Python documentation"` and select up to three sources. It returns numbered, unverified evidence excerpts without AI or a new local index. Add `--ai-profile local` with a configured AI profile to request optional source-cited synthesis after explicit approval.
 
+The optional `--follow-up` flag with an AI profile allows one suggested additional search, with separate approval before searching, selecting new sources and synthesizing again. See the [research workflow](docs/WEB_ENGINE.md#optional-follow-up-research).
+
 ## What else can it do?
 
 - **Virtual shell:** 58 commands, autocomplete, history, themes, aliases, calculator, workspace presets and offline MoxyAI simulation.

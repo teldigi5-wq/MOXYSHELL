@@ -53,10 +53,35 @@ ambiguous IDs, including IDs of failed sources, malformed responses and
 truncated model output are rejected. The terminal renders numbered
 references from the retrieved source URLs, not model-generated links.
 Citation validation checks identifiers, not whether an excerpt actually
-supports a claim. Answers remain unverified. Follow-up search remains
-a separate future milestone. Local models need a separately installed
+supports a claim. Answers remain unverified. Local models need a separately installed
 and running inference service; cloud providers may charge or rate-limit
 requests.
+
+### Optional follow-up research
+
+```powershell
+python -m moxyshell web-research "Python virtual environments" --ai-profile local --follow-up
+```
+
+The initial synthesis can propose one short additional query to address a
+gap or conflicting evidence. An empty or repeated query ends the session.
+The terminal previews the untrusted suggested query and search destination;
+only typing `SEARCH` sends it to the same configured provider. Check for
+personal information or misleading instructions before approving. Select up
+to three additional sources, or press Enter to keep the initial answer. A
+second `SEND` is required for synthesis of the original question and all
+successfully retrieved, displayed evidence. Source IDs stay distinct across
+rounds; previously attempted request targets are excluded from the second
+candidate list. This does not consolidate all alternate URLs for a page.
+
+The optional workflow is limited to two discovery requests, six attempted
+source pages and two model requests, with existing per-request timeouts and
+prompt limits. It never automatically opens links, retries, switches providers
+or recursively generates more queries. The initial answer remains visible if
+the follow-up is declined or fails. Query suggestions and claimed conflicts
+are model judgments, not independent verification; sensitive data detection
+is not guaranteed. Cloud requests may incur costs. Without `--follow-up`, the
+existing single-round behavior is unchanged.
 
 ## Usage
 
