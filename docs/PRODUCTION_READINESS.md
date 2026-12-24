@@ -76,7 +76,28 @@ The restricted Windows development runner discovered 1,266 tests:
 1,251 passed, seven skipped, two failed and six errored in existing
 download/snapshot hard-link tests. An independent temporary-file hard-link
 probe returned access denied (WinError 5). No test was disabled or weakened.
-Require clean owner Windows and hosted CI results before merging.
+Owner Windows then passed 1,259 of 1,266 discovered tests (seven skips);
+live completion of a file, options, theme, command help and pipe stages
+was confirmed, along with actual virtual pipeline execution. All four
+PR #53 CI jobs passed (run 51275024523); merged at `5f197aa` and main CI
+passed (run 51276612825). Owner's synchronized main also passed
+1,259 of 1,266 tests. Full native interactive and macOS acceptance remain open.
+
+Local AI coding assistance candidate: `ai-review` selects one bounded
+code file under a workspace, uses a compatible literal loopback endpoint
+only, refuses common credential paths and likely credential patterns,
+and previews the complete selected source and question before SEND.
+No edits, tool calls, automatic fallback or execution. Source identity
+and bytes are checked before sending; advice is labelled unverified and
+the user is warned if the source changes during inference. The existing
+.txt-only revision workflow retains its narrower file-type boundary.
+Credential screening and path checks are best-effort and the local model
+server must be trusted. Fourteen new tests cover the read-only review
+workflow; all fourteen passed, as did all eighteen existing revision tests.
+The restricted Windows runner discovered 1,280 tests: 1,265 passed, seven
+skipped, two failed and six errored in the same existing hard-link-dependent
+download/snapshot tests. No checks were disabled or weakened. Owner full
+suite, live local model review and fresh CI are required.
 
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,

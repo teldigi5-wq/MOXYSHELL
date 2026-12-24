@@ -29,7 +29,12 @@ def _handle_state(info):
 
 
 def read_source(scope, filename):
-    path = scope.revalidate() / ai_create.validate_name(filename)
+    return _read_snapshot(scope, ai_create.validate_name(filename))
+
+
+def _read_snapshot(scope, validated_filename):
+    # Callers must validate the leaf name before entering this shared reader.
+    path = scope.revalidate() / validated_filename
     try:
         path_identity = _identity(path.lstat())
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)

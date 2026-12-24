@@ -693,3 +693,46 @@ does not automatically send its results to any AI. See
 For encyclopedia search without a separate search server, use
 `web-search QUERY`; explicit `--provider wikipedia` is also supported. The supplied query is sent to the official
 English Wikipedia API, not to an AI provider. It is not general web search.
+
+
+### Local source-code review
+
+From the project root, select one small source file and an existing local
+AI profile (replace `coder` with your saved profile name):
+
+```text
+moxyshell ai-review moxyshell/core/parser.py --profile coder
+moxyshell ai-review src/main.py --profile coder --workspace . --question "Explain this code and suggest tests"
+```
+
+The current directory is the default workspace. The selected path must
+be workspace-relative, with ordinary ASCII components and a supported
+code extension (Python, JavaScript/TypeScript, Java, C/C++, C#, Go, Rust,
+Ruby, PHP, Swift, Kotlin, or shell scripts). Source must be an ordinary,
+single-link, printable UTF-8 file of 1–8192 bytes. Links, reparse points,
+hidden path components, common credential filenames and certain likely
+credential patterns in the question/source are refused. This screening is
+intentionally conservative and incomplete; it cannot establish that a
+file is safe to disclose.
+
+Review requires an interactive terminal and a compatible literal loopback
+endpoint (for example `http://127.0.0.1:11434/v1`), without an API key.
+Cloud providers, hostnames and non-loopback endpoints are rejected. The
+local server itself must be trusted: the client cannot establish whether it
+logs, retains or forwards requests. The default socket timeout is 120
+seconds to allow local model startup; it is not a total inference deadline.
+
+The full question and escaped, numbered source lines are shown before
+`SEND`. Only that selected snapshot and fixed review instructions are sent,
+not separate path metadata, sibling files or environment variables. Press
+Enter instead to cancel; no automatic retry or cloud fallback is used.
+The source is rechecked before sending and after the response; if it
+changes during inference, the advice refers to the earlier snapshot.
+Use a trusted workspace; these are best-effort path and identity checks,
+not an OS isolation boundary.
+
+Output is unverified advice, not a static analyzer, automatically applied
+patch or executed test. It is displayed as inert text. MOXYSHELL does not
+write, execute, edit, install or upload files as part of code review.
+For large source trees, review small individual files; project-wide
+context and multi-file changes are not part of this milestone.
