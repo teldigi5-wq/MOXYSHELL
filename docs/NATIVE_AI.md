@@ -697,7 +697,7 @@ English Wikipedia API, not to an AI provider. It is not general web search.
 
 ### Local source-code review
 
-From the project root, select one small source file and an existing local
+From the project root, select a small primary source file and an existing local
 AI profile (replace `coder` with your saved profile name):
 
 ```text
@@ -724,7 +724,7 @@ seconds to allow local model startup; it is not a total inference deadline.
 
 The full question and escaped, numbered source lines are shown before
 `SEND`. Only that selected snapshot and fixed review instructions are sent,
-not separate path metadata, sibling files or environment variables. Press
+not separate path metadata, unselected sibling files or environment variables. Press
 Enter instead to cancel; no automatic retry or cloud fallback is used.
 The source is rechecked before sending and after the response; if it
 changes during inference, the advice refers to the earlier snapshot.
@@ -734,5 +734,37 @@ not an OS isolation boundary.
 Output is unverified advice, not a static analyzer, automatically applied
 patch or executed test. It is displayed as inert text. MOXYSHELL does not
 write, execute, edit, install or upload files as part of code review.
-For large source trees, review small individual files; project-wide
-context and multi-file changes are not part of this milestone.
+#### Evidence-aware review with selected context
+
+Add `--context` once or twice to include related code or tests in the
+same approved request:
+
+```text
+moxyshell ai-review moxyshell/core/parser.py --profile coder --context moxyshell/core/limits.py --context tests/test_resource_limits.py --question "Review parser correctness using the supplied implementation and tests"
+```
+
+The primary file and context files use the same path, content and
+credential checks. Maximum three distinct files, 8192 bytes per file
+and 16384 bytes combined; the complete serialized prompt must also fit
+the 32768-character gateway budget. There is no automatic project scan,
+test discovery or hidden file retrieval. Every selected file is previewed
+with a stable ID and numbered lines; only the reviewed content, question,
+IDs, roles, line numbers and fixed instructions are shared. Paths remain
+local unless they appear in the selected text or question. After SEND approval, every selected
+snapshot must still match before network transmission; changes during inference produce
+a stale-snapshot warning.
+
+With context supplied, the model must return bounded structured findings
+and limitations. Each finding includes one to four distinct file/line
+references. MOXYSHELL checks that each referenced ID and line exists in
+the approved snapshot and displays the corresponding local path mapping.
+Invalid, duplicate, out-of-range or malformed references and truncated
+responses are refused without showing partial findings. There is no
+automatic retry or fallback. A valid reference does **not** establish
+that the claim is factually supported; a model can still misread code.
+An empty findings list is not proof of correctness. The original
+single-file command retains compatible free-text output.
+
+For large source trees, review small individual files or related groups;
+automatic project-wide retrieval, test execution and multi-file changes
+remain outside this milestone.

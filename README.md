@@ -86,7 +86,7 @@ For a reviewed research session, run `moxyshell web-research "Python documentati
 
 - **Virtual shell:** 58 commands, autocomplete, history, themes, aliases, calculator, workspace presets and offline MoxyAI simulation.
 - **System tools:** read-only live monitoring, HTTPS downloads with optional checksum validation and native shell selection.
-- **Optional AI:** user-selected local/cloud endpoints; AI requests and supported actions have explicit trust boundaries. Models never gain automatic shell or administrator access. With a configured local model profile, use `moxyshell ai-review moxyshell/core/parser.py --profile coder` from the source checkout for an approval-controlled, read-only code review.
+- **Optional AI:** user-selected local/cloud endpoints; AI requests and supported actions have explicit trust boundaries. Models never gain automatic shell or administrator access. With a configured local model profile, use `moxyshell ai-review moxyshell/core/parser.py --profile coder` from the source checkout for an approval-controlled, read-only code review. Optionally add `--context tests/test_resource_limits.py` to include a selected test file.
 
 ## Project status
 

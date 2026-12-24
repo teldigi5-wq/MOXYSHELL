@@ -97,7 +97,29 @@ workflow; all fourteen passed, as did all eighteen existing revision tests.
 The restricted Windows runner discovered 1,280 tests: 1,265 passed, seven
 skipped, two failed and six errored in the same existing hard-link-dependent
 download/snapshot tests. No checks were disabled or weakened. Owner full
-suite, live local model review and fresh CI are required.
+suite, live local model review and fresh CI were subsequently completed:
+owner Windows passed 1,273 of 1,280 discovered tests (seven skips); the
+local Qwen 2.5 Coder 7B returned a review after SEND. All four PR #54 CI
+jobs passed (run 51491653976); merged at `a677e7c` and main CI passed
+(run 51492457609). Owner's synchronized main passed 1,273 of 1,280 tests.
+The model made unsupported claims about missing tests and produced
+incorrect test suggestions; technical success is not evidence of factual
+review accuracy.
+
+Evidence-aware review candidate adds up to two explicit `--context`
+files, with a 16 KiB aggregate source budget and the existing per-file
+and serialized prompt bounds. Each selected snapshot is screened, shown
+with numbered lines and rechecked before sending. Structured findings
+must refer to existing file IDs and line numbers; malformed, incomplete
+or out-of-range citations are refused. References are checked for existence,
+not semantic support, and the original one-file free-text command remains
+compatible. No automatic file discovery, execution, edits or retries.
+Seventeen new regression tests cover context selection, limits, approval,
+changes and validation; all seventeen passed, alongside all fourteen
+original code-review tests. The restricted Windows runner discovered 1,297
+tests: 1,282 passed, seven skipped, two failed and six errored in unchanged
+download/snapshot hard-link tests. No checks were weakened or disabled.
+Owner full suite, live context review and fresh CI remain required.
 
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,
