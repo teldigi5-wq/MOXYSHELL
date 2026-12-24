@@ -130,6 +130,8 @@ def main(argv=None):
     download.add_argument("--max-mib", type=int, default=100, help="maximum download size in MiB (1–512)")
     download.add_argument("--timeout", type=float, default=30, help="socket timeout in seconds (1–120)")
     download.add_argument("--deadline", type=float, default=300, help="transfer time budget in seconds (1–1800; checked between reads)")
+    updates = commands.add_parser("check-updates", help="check official published releases without installing")
+    updates.add_argument("--include-prerelease", action="store_true", help="include preview releases")
     integrity = commands.add_parser("verify-dist", help="check built distributions against a selected source tree offline")
     integrity.add_argument("--directory", default="dist", help="directory containing exactly one wheel and source archive")
     integrity.add_argument("--source", default=".", help="source tree used to build the distributions")
@@ -255,6 +257,17 @@ def main(argv=None):
             return 1
         except KeyboardInterrupt:
             print("Download interrupted.", file=sys.stderr)
+            return 130
+
+    if args.command == "check-updates":
+        from moxyshell.services import update_check
+        try:
+            print(update_check.check(include_prerelease=args.include_prerelease))
+            return 0
+        except update_check.UpdateError as error:
+            print(f"Update check error: {error}", file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
             return 130
 
     if args.command == "verify-dist":

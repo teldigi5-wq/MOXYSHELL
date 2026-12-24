@@ -35,6 +35,30 @@ elevated PowerShell token; Linux/macOS live elevation remains pending; all four 
 production-ready release. See the [development stages](DEVELOPMENT.md#development-roadmap)
 and [release gates](PRODUCTION_READINESS.md).
 
+## Check for updates
+
+From your system terminal, run:
+
+```bash
+moxyshell check-updates
+```
+
+Use `moxyshell check-updates --include-prerelease` to include preview
+versions. The check makes one anonymous HTTPS request to the official
+GitHub repository and compares the running version with canonical releases
+in the first 30 results. Drafts are ignored; prereleases are excluded by
+default. Nonstandard tags are not candidates. This is not an exhaustive
+release history search. Unavailable/rate-limited or malformed metadata
+returns an error, not a claim that your installation is current.
+
+The command prints the official release page and, if present, the matching
+uploaded wheel filename and its GitHub-reported SHA-256 digest. It does not
+open links, download files, install software, collect local credentials or
+run on startup. If a digest is missing, no digest is claimed. Review the
+official release yourself and verify downloaded artifacts before installing.
+GitHub metadata and matching hashes alone do not establish independently
+authenticated build provenance or safety.
+
 ## Features
 
 ### Virtual Filesystem
