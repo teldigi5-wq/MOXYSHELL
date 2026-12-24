@@ -28,8 +28,9 @@ def main(argv=None):
     action = commands.add_parser("ai-action", help="approve a supported read-only host action")
     create = commands.add_parser("ai-create", help="preview and approve creation of a new plain-text file")
     revise = commands.add_parser("ai-revise", help="review a diff and create a separate revised text copy")
+    review = commands.add_parser("ai-review", help="review one code file with a local AI endpoint; never modifies files")
     summary = commands.add_parser("web-summary", help="retrieve a page and approve sharing its excerpt with AI")
-    for command in (ai, chat, suggest, action, create, revise, summary):
+    for command in (ai, chat, suggest, action, create, revise, review, summary):
         command.add_argument("--model")
         command.add_argument("--provider", choices=ai_providers.PROVIDERS)
         command.add_argument("--profile", help="explicitly select a saved AI profile")
@@ -41,6 +42,10 @@ def main(argv=None):
         if command in (ai, chat):
             command.add_argument("--stream", action="store_true", help="display SSE response text as it arrives")
     ai.add_argument("prompt")
+    review.set_defaults(timeout=120)
+    review.add_argument("source", help="source file relative to the selected workspace")
+    review.add_argument("--workspace", default=".", help="source workspace (default: current directory)")
+    review.add_argument("--question", default="Review correctness, readability, edge cases and missing tests.")
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
     search = commands.add_parser("web-search", help="keyless Wikipedia search by default; optional SearXNG")
@@ -298,16 +303,16 @@ def main(argv=None):
             print(f"AI profile error: {error}", file=sys.stderr)
             return 1
 
-    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise", "web-summary"):
+    if args.command in ("ai", "ai-models", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise", "ai-review", "web-summary"):
         if args.profile is not None and (args.provider is not None or args.base_url is not None or args.api_key_env is not None
                                          or getattr(args, "model", None) is not None):
             parser.error("--profile cannot be combined with --provider, --model, --base-url or --api-key-env")
-        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise", "web-summary") and args.profile is None and args.model is None:
+        if args.command in ("ai", "ai-chat", "ai-suggest", "ai-action", "ai-create", "ai-revise", "ai-review", "web-summary") and args.profile is None and args.model is None:
             parser.error(f"{args.command} requires --model or --profile")
         if args.command == "ai-chat" and not native.interactive_terminal():
             print("AI chat requires an interactive terminal.", file=sys.stderr)
             return 2
-        if args.command in ("ai-action", "ai-create", "ai-revise", "web-summary") and not native.interactive_terminal():
+        if args.command in ("ai-action", "ai-create", "ai-revise", "ai-review", "web-summary") and not native.interactive_terminal():
             print("AI actions require an interactive terminal.", file=sys.stderr)
             return 2
         if args.command == "ai-action" and args.directory is not None and args.workspace is None:
@@ -334,6 +339,11 @@ def main(argv=None):
                 from moxyshell.services import web_info
                 model = profile.model if profile else args.model
                 return web_info.summarize(args.url, args.question, provider, model, max_tokens=args.max_tokens, **options)
+            elif args.command == "ai-review":
+                from moxyshell.services import ai_code_review
+                model = profile.model if profile else args.model
+                return ai_code_review.run(args.workspace, args.source, provider, model, args.question,
+                                          max_tokens=args.max_tokens, **options)
             elif args.command == "ai-revise":
                 model = profile.model if profile else args.model
                 return ai_revise.run(scope, args.source, args.filename, provider, model, args.prompt,
