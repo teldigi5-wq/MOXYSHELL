@@ -132,7 +132,11 @@ responses fail closed; no retry or cloud fallback. All 45 focused review
 and gateway tests passed. The restricted Windows runner discovered 1,300
 tests: 1,285 passed, seven skipped, two failed and six errored in the same
 unchanged hard-link-dependent tests. Fresh CI and successful owner live
-context review remain required.
+context review remain required. Owner Windows subsequently passed 1,293 of
+1,300 tests (seven skips), all four PR #55 jobs passed, and the structured
+local review completed. The model still repeated incorrect findings;
+reference existence is not factual support. PR #55 merged at `08ba9b6`;
+the owner reran the full suite on synchronized main with the same result.
 
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,
@@ -330,6 +334,26 @@ snapshot. Re-save and reload in the beta if appropriate. Preserve evidence
 of the commands, results and exact artifact hashes. The release's original
 wheel must be used for this gate, not a newer development build wearing the
 0.1.0 version.
+
+For repeatable offline acceptance, use the developer-only verifier:
+
+```text
+python -m moxyshell.services.upgrade_verification --alpha PATH_TO_ALPHA_WHEEL --directory dist --source .
+```
+
+It verifies the candidate wheel and sdist against the trusted checkout,
+requires the saved original Alpha wheel SHA-256, stages checksum-matching
+wheel bytes in a disposable directory, creates an isolated home and virtual
+environment, installs with no package index or dependencies, checks package
+identity, installed console entry-point presence and module versions, saves a synthetic file and alias in Alpha,
+then upgrades and restores them without changing the saved snapshot hash.
+It never updates the user's installation, downloads packages, or uses their
+saved workspace. Console launcher execution remains covered by the clean-install
+CI check; this upgrade harness invokes the installed module directly. The output records both wheel digests and the snapshot
+digest. This is a local compatibility test of trusted artifacts, not
+authenticated remote provenance, a sandbox against hostile wheel code, or
+an automatic update mechanism. Network acquisition, provenance and live
+cross-platform upgrade acceptance remain separate release gates.
 
 ## Release gates
 
