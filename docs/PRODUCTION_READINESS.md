@@ -10,12 +10,12 @@ native shell handoff and approval-controlled AI assistance.
 
 | Stage | Status | Exit evidence |
 | --- | --- | --- |
-| M1 — Alpha | Published | v0.1.0 historical six-job CI and installed wheel |
-| M2 — Post-alpha features | Integrated | PR #30, main commit e44a6f8, four-job CI run 50967536995; local Windows 1094 passed / 6 skipped |
-| M3 — Hardening | Integrated baseline | Regression coverage for resource, display, numerical and state boundaries; residual risks remain |
-| M4 — Beta 1 | In preparation | Candidate CI, artifact and upgrade checks, independent security review, measured reliability and documented support limits |
-| M5 — Release candidate | Planned | Beta feedback triaged, high-severity blockers resolved, compatibility and recovery evidence, reproducible release process |
-| M6 — Stable | Planned | Reviewed support/compatibility policy, platform-specific acceptance, signed or otherwise authenticated release evidence and owner approval |
+| M1 â€” Alpha | Published | v0.1.0 historical six-job CI and installed wheel |
+| M2 â€” Post-alpha features | Integrated | PR #30, main commit e44a6f8, four-job CI run 50967536995; local Windows 1094 passed / 6 skipped |
+| M3 â€” Hardening | Integrated baseline | Regression coverage for resource, display, numerical and state boundaries; residual risks remain |
+| M4 â€” Beta 1 | In preparation | Candidate CI, artifact and upgrade checks, independent security review, measured reliability and documented support limits |
+| M5 â€” Release candidate | Planned | Beta feedback triaged, high-severity blockers resolved, compatibility and recovery evidence, reproducible release process |
+| M6 â€” Stable | Planned | Reviewed support/compatibility policy, platform-specific acceptance, signed or otherwise authenticated release evidence and owner approval |
 
 Do not infer completion percentages or production readiness from the number
 of tests. Mark a gate complete only when the corresponding evidence is
@@ -298,7 +298,7 @@ the real interactive prompt or other machines.
   before choosing adaptive or persistent acceleration. No online search
   performance claim follows from these synthetic measurements.
 
-- M4.4–M4.7: scoped AI tools, approval-controlled
+- M4.4â€“M4.7: scoped AI tools, approval-controlled
   automation, and release-quality security/reliability evidence. Each
   requires its own review and acceptance.
 
@@ -388,12 +388,50 @@ an isolated environment. A separate GitHub-hosted job with attestation
 permissions downloads the exact successful build artifact and checks both
 SHA-256 digests against the build job outputs. It does not check out or
 execute artifact code. The GitHub attestation action signs the two verified
-subjects. All workflow action references are pinned to commit SHA; build
-tool versions are selected explicitly, not hash-locked. The nine source-only
-gate tests exercise the exact inline Python checks, including tamper,
-unexpected-file and wrong-commit rejection; Linux CI runs these tests.
+subjects. All workflow action references are pinned to commit SHA. The nine
+source-only gate tests exercise the exact inline Python checks, including
+tamper, unexpected-file and wrong-commit rejection; Linux CI runs these tests.
 See [candidate provenance verification](#candidate-provenance-verification).
-Hosted signing, independent verification, and release approval are pending.
+
+On 24 December 2026, PR #58 passed the owner Windows regression suite
+(1,317 passed of 1,324 discovered, seven skips), nine gate tests and all
+four PR CI jobs (run 51517806528). It merged at
+`3c094cb21c74e32de3b5e734d3601f0ba237074a`; main CI run 51518556886
+also passed. Manual [candidate run 51518946571](https://github.com/teldigi5-wq/MOXYSHELL/actions/runs/51518946571),
+attempt 1, succeeded in both jobs. Artifact 17739124746 contained the
+two distributions; [attestation 86208743](https://github.com/teldigi5-wq/MOXYSHELL/attestations/86208743)
+signed both. The owner independently verified both files with GitHub CLI
+using the reviewed signer/source digest, main ref, workflow and hosted
+runner constraints. The SHA-256 digests matched the signing job logs:
+
+- Wheel: `b1c2c023631740a4228a8c7509fe7424eead5967c36958166d8c6e395abacf2c`
+- Sdist: `edaa2632983e67bd35b801bc14da24a40209c34e903563f6a083e16191df5696`
+
+A disposable wheel with its first byte flipped had digest
+`f564dd8da19d61f8810c676729067107d9fbe2d1d5e27641536c974053b3a147`;
+GitHub returned HTTP 404 for that digest (no matching attestation).
+This is a successful negative online lookup, not an offline signature
+verification test; the original wheel was not modified.
+
+The next build-hardening candidate uses a shared
+`.github/build-requirements.txt` wheel-only hash lock for both CI and the
+manual release candidate. The original five verified build-tool versions
+are retained; the Windows-only colorama dependency is explicitly pinned.
+Hashes were checked against each version's PyPI wheel detail page (linked
+in the lock). Build orchestration uses a disposable virtual environment,
+removes inherited pip/Python configuration, selects the official PyPI
+index, requires hashes for all resolved dependencies, force-reinstalls
+locked wheels, checks installed dependencies and disables build isolation
+to avoid a second unpinned dependency resolution. Ordinary CI actions
+are also pinned to the already selected candidate action commits.
+No build dependencies are added to MOXYSHELL's runtime requirements.
+Offline tests cover wheel hash rejection, a locally available unlisted
+dependency, environment cleanup and failure propagation. Hosted
+hash-locked installation and a fresh candidate attestation remain
+required. This does not lock the bootstrapped pip/interpreter, hosted
+runner image, bundled dependencies inside a wheel, or prove that the
+approved dependency bytes are safe. Independent review remains open.
+No public release or tag has been created.
 
 
 ### Candidate provenance verification
