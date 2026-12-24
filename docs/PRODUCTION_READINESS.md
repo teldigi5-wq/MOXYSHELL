@@ -373,6 +373,79 @@ an update workflow is discovery only; authenticated release provenance and
 a reviewed installation mechanism remain open. Network availability,
 upstream rate limits, and live owner/platform checks remain separate.
 
+PR #57 passed 1,317 of 1,324 discovered tests (seven skips) on owner
+Windows 11. Both live update checks completed: the published Alpha was
+reported only after explicitly including prereleases, and the running
+Beta development version was correctly identified as newer. All four
+automatic CI jobs passed (run 51500461092), and PR #57 merged at
+`1757588`.
+
+The attested-candidate workflow is a developer-only, manually dispatched
+release verification step, not a publication workflow. It requires the
+exact reviewed official main commit, builds and verifies both packages
+with read-only repository permissions, and checks the installed wheel in
+an isolated environment. A separate GitHub-hosted job with attestation
+permissions downloads the exact successful build artifact and checks both
+SHA-256 digests against the build job outputs. It does not check out or
+execute artifact code. The GitHub attestation action signs the two verified
+subjects. All workflow action references are pinned to commit SHA; build
+tool versions are selected explicitly, not hash-locked. The nine source-only
+gate tests exercise the exact inline Python checks, including tamper,
+unexpected-file and wrong-commit rejection; Linux CI runs these tests.
+See [candidate provenance verification](#candidate-provenance-verification).
+Hosted signing, independent verification, and release approval are pending.
+
+
+### Candidate provenance verification
+
+This procedure creates candidate artifacts and signed build provenance,
+not a public release or a Git tag. After the attestation workflow is
+reviewed and merged, confirm the exact main commit and its successful CI.
+An authorized maintainer must explicitly approve a manual run. Use a
+current, trusted GitHub CLI; see [GitHub artifact attestation
+documentation](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+and [CLI verification reference](https://cli.github.com/manual/gh_attestation_verify).
+
+Replace `REVIEWED_COMMIT_SHA` with the full reviewed 40-character SHA:
+
+```text
+gh workflow run attested-candidate.yml --repo teldigi5-wq/MOXYSHELL --ref main -f expected_sha=REVIEWED_COMMIT_SHA
+```
+
+Wait for both build and attest jobs to succeed. A successful build without
+the successful signing job is not sufficient. Inspect the run's commit,
+workflow and job results, then download only its candidate artifact into
+an empty directory. Substitute the exact run ID, commit and run attempt
+from that successful run:
+
+```text
+gh run download RUN_ID --repo teldigi5-wq/MOXYSHELL --name moxyshell-candidate-REVIEWED_COMMIT_SHA-RUN_ATTEMPT --dir verified-candidate
+```
+
+Verify both artifacts independently before considering an install or
+publication. Use the wheel and source archive filenames matching the
+candidate version. For Beta 1:
+
+```text
+gh attestation verify verified-candidate/moxyshell-0.2.0b1-py3-none-any.whl --repo teldigi5-wq/MOXYSHELL --signer-workflow teldigi5-wq/MOXYSHELL/.github/workflows/attested-candidate.yml --signer-digest REVIEWED_COMMIT_SHA --source-ref refs/heads/main --source-digest REVIEWED_COMMIT_SHA --deny-self-hosted-runners
+gh attestation verify verified-candidate/moxyshell-0.2.0b1.tar.gz --repo teldigi5-wq/MOXYSHELL --signer-workflow teldigi5-wq/MOXYSHELL/.github/workflows/attested-candidate.yml --signer-digest REVIEWED_COMMIT_SHA --source-ref refs/heads/main --source-digest REVIEWED_COMMIT_SHA --deny-self-hosted-runners
+```
+
+Both commands must exit successfully. Never replace the reviewed commit
+with a value supplied by an untrusted artifact. A separate local copy
+with a changed byte must fail attestation verification; never install it.
+Retain the verified artifact bytes, exact reviewed source SHA, run ID,
+artifact digests and verification output. Candidate artifacts expire after
+seven days. A future release must publish the same verified bytes or
+repeat verification of the new artifacts; do not rebuild and assume the
+old attestation still applies.
+
+Attestations establish origin and integrity under GitHub's trust model,
+not absence of malware, vulnerabilities, compromised dependencies or
+mistakes in the reviewed source. The release workflow does not create
+tags, edit release metadata, upload public release assets or install
+anything on a user's machine. A separate approval is required for release
+publication. Alpha has no provenance created by this candidate workflow.
 
 ## Release gates
 
