@@ -64,8 +64,21 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(body["model"], "local-model")
         self.assertFalse(body["stream"])
         self.assertEqual(body["max_tokens"], 2048)
+        self.assertNotIn("response_format", body)
+        self.assertNotIn("temperature", body)
         self.assertNotIn("Authorization", headers)
         self.assertEqual({k.lower(): v for k, v in headers.items()}["user-agent"], f"MOXYSHELL/{__version__}")
+
+    def test_structured_response_request_is_opt_in(self):
+        schema = {"type": "object", "properties": {"answer": {"type": "string"}}}
+        gateway.chat_response("local-model", "Hello", base_url=self.url, response_schema=schema)
+        body = self.server.requests[0][2]
+        self.assertEqual(body["response_format"], {
+            "type": "json_schema",
+            "json_schema": {"name": "moxyshell_review", "schema": schema, "strict": True},
+        })
+        self.assertEqual(body["temperature"], 0)
+        self.assertEqual(body["messages"], [{"role": "user", "content": "Hello"}])
 
     def test_conversation_request_contains_ordered_roles(self):
         messages = [

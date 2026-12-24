@@ -45,6 +45,7 @@ def main(argv=None):
     review.set_defaults(timeout=120)
     review.add_argument("source", help="source file relative to the selected workspace")
     review.add_argument("--workspace", default=".", help="source workspace (default: current directory)")
+    review.add_argument("--context", action="append", default=[], help="additional selected code or test file; repeat up to twice")
     review.add_argument("--question", default="Review correctness, readability, edge cases and missing tests.")
     summary.add_argument("url")
     summary.add_argument("--question", default="Summarize the source in concise natural language.")
@@ -343,7 +344,7 @@ def main(argv=None):
                 from moxyshell.services import ai_code_review
                 model = profile.model if profile else args.model
                 return ai_code_review.run(args.workspace, args.source, provider, model, args.question,
-                                          max_tokens=args.max_tokens, **options)
+                                          context=args.context, max_tokens=args.max_tokens, **options)
             elif args.command == "ai-revise":
                 model = profile.model if profile else args.model
                 return ai_revise.run(scope, args.source, args.filename, provider, model, args.prompt,
