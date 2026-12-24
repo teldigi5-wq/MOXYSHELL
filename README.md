@@ -41,7 +41,7 @@ python -m pip install .
 moxyshell
 ```
 
-MOXYSHELL is not currently on PyPI. For wheel installation and the original `python -m moxyshell` entry point, see the [user guide](docs/USER_GUIDE.md#installation).
+MOXYSHELL is not currently on PyPI. For wheel installation and the original `python -m moxyshell` entry point, see the [user guide](docs/USER_GUIDE.md#installation). To check for published updates without installing anything, run `moxyshell check-updates`.
 
 ## Try three things
 

@@ -355,6 +355,25 @@ authenticated remote provenance, a sandbox against hostile wheel code, or
 an automatic update mechanism. Network acquisition, provenance and live
 cross-platform upgrade acceptance remain separate release gates.
 
+PR #56 implemented the local upgrade verifier. Owner Windows passed
+1,301 of 1,308 discovered tests (seven skips), built the wheel and source
+archive, and successfully restored the file and alias without changing the
+snapshot checksum. All four CI jobs passed (run 51496948298); merged at
+`bc1dc3a`.
+
+The update-discovery candidate adds explicit `check-updates` and optional
+`--include-prerelease`. It checks a fixed official GitHub API endpoint
+anonymously using HTTPS, with bounded metadata, a socket timeout and elapsed
+time checks between reads. The first 30 results are considered; canonical
+version comparison excludes drafts, and prereleases are opt-in. Only fixed
+official release links and validated matching-wheel SHA-256 metadata are
+rendered. No startup polling, arbitrary URLs, redirects, download,
+installation, code execution or credential access. The first step toward
+an update workflow is discovery only; authenticated release provenance and
+a reviewed installation mechanism remain open. Network availability,
+upstream rate limits, and live owner/platform checks remain separate.
+
+
 ## Release gates
 
 | Phase | Work | Acceptance evidence |
