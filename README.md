@@ -90,7 +90,7 @@ For a reviewed research session, run `moxyshell web-research "Python documentati
 
 ## Project status
 
-Windows and Ubuntu CI test Python 3.11 and 3.12, build packages and test clean wheel installs. Current macOS validation is opt-in and still pending. Windows 11 owner testing on the consolidated candidate discovered 1,236 tests (1,230 passed, 6 skipped). See [the exact test and package evidence](docs/DEVELOPMENT.md#validated-development-milestones).
+Windows and Ubuntu CI test Python 3.11 and 3.12, build packages and test clean wheel installs. Current macOS validation is opt-in and still pending. Windows 11 owner testing on PR #58 discovered 1,324 tests (1,317 passed, 7 skipped). The first Beta 1 candidate build produced signed wheel and source distributions, independently verified on Windows. See [candidate verification evidence](docs/PRODUCTION_READINESS.md#candidate-provenance-verification). This is not a published release.
 
 Beta 1 priorities are security review, performance, platform validation, install/upgrade reliability and user feedback. See the [release acceptance checklist](docs/PRODUCTION_READINESS.md).
 
