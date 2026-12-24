@@ -754,13 +754,21 @@ local unless they appear in the selected text or question. After SEND approval, 
 snapshot must still match before network transmission; changes during inference produce
 a stale-snapshot warning.
 
-With context supplied, the model must return bounded structured findings
-and limitations. Each finding includes one to four distinct file/line
-references. MOXYSHELL checks that each referenced ID and line exists in
+With context supplied, MOXYSHELL requests a JSON-schema-constrained
+response through the compatible chat-completions API and sets temperature
+to zero. The local endpoint must support structured responses; an endpoint
+may reject or ignore this option. Compact numbered source text reduces
+prompt overhead without dropping selected lines. The model must return
+bounded structured findings and limitations. Each finding includes one to
+four distinct file/line references. MOXYSHELL checks that each referenced ID and line exists in
 the approved snapshot and displays the corresponding local path mapping.
 Invalid, duplicate, out-of-range or malformed references and truncated
 responses are refused without showing partial findings. There is no
-automatic retry or fallback. A valid reference does **not** establish
+automatic retry or fallback. Errors distinguish invalid JSON, finding
+structure and invalid references without displaying the rejected model
+response. If the local endpoint does not support structured responses,
+review one file without context or choose a compatible local endpoint.
+A valid reference does **not** establish
 that the claim is factually supported; a model can still misread code.
 An empty findings list is not proof of correctness. The original
 single-file command retains compatible free-text output.

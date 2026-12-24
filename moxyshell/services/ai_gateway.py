@@ -236,17 +236,24 @@ def validate_messages(messages):
 
 
 def conversation_response(model, messages, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
-                          timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+                          timeout=30, max_tokens=DEFAULT_MAX_TOKENS, response_schema=None):
     validate_chat_options(model, base_url, timeout, max_tokens)
     validate_messages(messages)
+    body = {
+        "model": model,
+        "messages": list(messages),
+        "stream": False,
+        "max_tokens": max_tokens,
+    }
+    if response_schema is not None:
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "moxyshell_review", "schema": response_schema, "strict": True},
+        }
+        body["temperature"] = 0
     result = _request_json(
         base_url, "chat/completions", api_key_env=api_key_env, timeout=timeout,
-        body={
-            "model": model,
-            "messages": list(messages),
-            "stream": False,
-            "max_tokens": max_tokens,
-        },
+        body=body,
     )
     try:
         if not isinstance(result, dict):
@@ -381,12 +388,14 @@ def stream_response(model, messages, *, on_text, base_url=DEFAULT_BASE_URL,
 
 
 def chat_response(model, prompt, *, base_url=DEFAULT_BASE_URL, api_key_env=None,
-                  timeout=30, max_tokens=DEFAULT_MAX_TOKENS):
+                  timeout=30, max_tokens=DEFAULT_MAX_TOKENS, response_schema=None):
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
         raise AIError(f"Provide a prompt of 1–{MAX_PROMPT_CHARS} characters")
+    structured_options = {} if response_schema is None else {"response_schema": response_schema}
     return conversation_response(
         model, [{"role": "user", "content": prompt}],
         base_url=base_url, api_key_env=api_key_env, timeout=timeout, max_tokens=max_tokens,
+        **structured_options,
     )
 
 

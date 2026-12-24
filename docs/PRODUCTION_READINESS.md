@@ -119,7 +119,20 @@ changes and validation; all seventeen passed, alongside all fourteen
 original code-review tests. The restricted Windows runner discovered 1,297
 tests: 1,282 passed, seven skipped, two failed and six errored in unchanged
 download/snapshot hard-link tests. No checks were weakened or disabled.
-Owner full suite, live context review and fresh CI remain required.
+Owner Windows passed 1,290 of 1,297 discovered tests (seven skips)
+and all four PR #55 CI jobs passed. The live Qwen 2.5 Coder 7B
+three-file review was rejected by reference-schema validation; the actual
+format violation was not captured. Do not merge based on CI alone.
+The revised candidate requests structured JSON output via the compatible
+endpoint, uses zero temperature and compact numbered source text (11,878
+prompt characters for the reported three-file review), and adds safe
+diagnostics while retaining independent client-side reference validation.
+Existing single-file behavior is unchanged. Unsupported structured
+responses fail closed; no retry or cloud fallback. All 45 focused review
+and gateway tests passed. The restricted Windows runner discovered 1,300
+tests: 1,285 passed, seven skipped, two failed and six errored in the same
+unchanged hard-link-dependent tests. Fresh CI and successful owner live
+context review remain required.
 
 Local Windows launcher timing (Python 3.12, nine alternating fresh-process
 samples per mode after warm-up, output redirected, host information enabled,

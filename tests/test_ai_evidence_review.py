@@ -53,7 +53,14 @@ class EvidenceReviewTests(unittest.TestCase):
         self.assertEqual([file["id"] for file in data["files"]], [1, 2])
         self.assertEqual(data["files"][0]["role"], "primary")
         self.assertEqual(data["files"][1]["role"], "context")
-        self.assertEqual(data["files"][1]["lines"][1], {"line": 2, "text": "    assert add(1, 2) == 3\n"})
+        self.assertEqual(data["files"][1]["numbered_source"],
+                         "1: def test_add():\n2:     assert add(1, 2) == 3\n")
+        schema = ask.call_args.kwargs["response_schema"]
+        self.assertEqual(schema["required"], ["findings", "limitations"])
+        ref = schema["properties"]["findings"]["items"]["properties"]["references"]["items"]
+        self.assertEqual(ref["properties"]["file"]["enum"], [1, 2])
+        self.assertEqual(ref["properties"]["line"]["maximum"], 2)
+        self.assertFalse(ref["additionalProperties"])
         self.assertNotIn("unrelated file", prompt)
         self.assertNotIn(str(self.root), prompt)
         self.assertNotIn("test_main.py", prompt)
@@ -61,6 +68,22 @@ class EvidenceReviewTests(unittest.TestCase):
         self.assertIn("[1:2] [2:2]", self.out.getvalue())
         self.assertIn("not factual support", self.out.getvalue())
         self.assertEqual(self.primary.read_bytes(), b"def add(a, b):\n    return a - b\n")
+
+    def test_endpoint_failure_never_retries_or_falls_back(self):
+        err = io.StringIO()
+        with patch("builtins.input", return_value="SEND"), patch.object(
+            p, "chat_response", side_effect=g.AIError("HTTP 400")
+        ) as ask, redirect_stdout(self.out), redirect_stderr(err):
+            with self.assertRaisesRegex(g.AIError, "HTTP 400"):
+                self.run_review()
+        ask.assert_called_once()
+        self.assertIn("JSON schema responses", err.getvalue())
+
+    def test_model_error_diagnostic_does_not_echo_response(self):
+        selected = review.read_sources(self.root, "main.py", ["test_main.py"])
+        with self.assertRaisesRegex(g.AIError, "invalid or duplicate-key JSON") as error:
+            review.parse_review(g.ChatResult("untrusted model response"), selected)
+        self.assertNotIn("untrusted model response", str(error.exception))
 
     def test_three_files_allowed_and_input_order_preserved(self):
         selected = review.read_sources(self.root, "main.py", ["other.py", "test_main.py"])

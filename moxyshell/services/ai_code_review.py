@@ -132,19 +132,49 @@ def build_prompt(question, sources):
         )
     # Give stable local IDs and explicit line numbers, not path metadata.
     files = [{"id": index, "role": "primary" if index == 1 else "context",
-              "lines": [{"line": number, "text": line}
-                        for number, line in enumerate(item.lines, 1)]}
+              "numbered_source": "".join(f"{number}: {line}"
+                                          for number, line in enumerate(item.lines, 1))}
              for index, item in enumerate(sources, 1)]
     return instructions + (
         "Review the primary file using only the additional supplied context. "
+        "Each numbered_source line begins with its one-based line number. "
         "Return exactly one JSON object with keys findings and limitations. "
         "findings is a list of at most eight objects, each with text (single-line finding "
         "and suggested improvement, maximum 800 characters) and references "
         "(a list of one to four distinct objects with integer file and line, using supplied IDs "
         "and line numbers). Limitations is a nonempty single-line string of at most 600 characters. "
         "Use an empty findings list if no supported findings. No other keys, prose, or inline citations. "
-        "Input: " + json.dumps({"question": question, "files": files}, ensure_ascii=False)
+        'Example: {"findings":[{"text":"Possible issue; check input validation.",'
+        '"references":[{"file":1,"line":1}]}],"limitations":"Tests were not run."} '
+        "The example shows format only; do not copy its finding. "
+        "Input: " + json.dumps({"question": question, "files": files}, ensure_ascii=False,
+                               separators=(",", ":"))
     )
+
+
+def review_schema(sources):
+    """Constrain generation where supported; parse_review still checks every reference."""
+    def obj(properties):
+        return {"type": "object", "properties": properties,
+                "required": list(properties), "additionalProperties": False}
+
+    def string(limit):
+        return {"type": "string", "minLength": 1, "maxLength": limit}
+
+    reference = obj({
+        "file": {"type": "integer", "enum": list(range(1, len(sources) + 1))},
+        "line": {"type": "integer", "minimum": 1,
+                 "maximum": max(len(item.lines) for item in sources)},
+    })
+    finding = obj({
+        "text": string(800),
+        "references": {"type": "array", "minItems": 1, "maxItems": 4,
+                       "items": reference},
+    })
+    return obj({
+        "findings": {"type": "array", "maxItems": MAX_FINDINGS, "items": finding},
+        "limitations": string(600),
+    })
 
 
 def _review_text(value, limit):
@@ -161,8 +191,10 @@ def parse_review(result, sources):
     if raw.startswith("```json\n") and raw.endswith("\n```"):
         raw = raw[len("```json\n"):-len("\n```")]
     line_counts = {index: len(item.lines) for index, item in enumerate(sources, 1)}
+    reason = "invalid or duplicate-key JSON"
     try:
         data = json.loads(raw, object_pairs_hook=ai_suggest._unique_object)
+        reason = "invalid finding or limitations structure"
         if not isinstance(data, dict) or set(data) != {"findings", "limitations"}:
             raise ValueError
         findings, limitations = data["findings"], data["limitations"]
@@ -170,12 +202,14 @@ def parse_review(result, sources):
                 or not _review_text(limitations, 600)):
             raise ValueError
         for finding in findings:
+            reason = "invalid finding or limitations structure"
             if not isinstance(finding, dict) or set(finding) != {"text", "references"}:
                 raise ValueError
             refs = finding["references"]
             if (not _review_text(finding["text"], 800)
                     or not isinstance(refs, list) or not 1 <= len(refs) <= 4):
                 raise ValueError
+            reason = "invalid, duplicate or out-of-range reference"
             seen = set()
             for ref in refs:
                 if not isinstance(ref, dict) or set(ref) != {"file", "line"}:
@@ -189,7 +223,7 @@ def parse_review(result, sources):
                 seen.add((file_id, line))
     except (ValueError, TypeError, RecursionError):
         raise gateway.AIError(
-            "Evidence-aware review did not match the reference schema; "
+            f"Evidence-aware review did not match the reference schema ({reason}); "
             "no findings displayed. Try a smaller context or a different local model."
         ) from None
     return findings, limitations
@@ -239,6 +273,8 @@ def run(workspace, source, provider, model, question, *, context=(), **options):
         for number, line in enumerate(item.lines, 1):
             print(f"  {number:4} {ascii(line)}")
     print("The request contains the shown question and selected source(s) plus fixed review instructions.")
+    if len(sources) > 1:
+        print("Structured JSON response requested from the local model; references will be checked.")
     print("No other files, path metadata or environment variables are added to the prompt.")
     print("Secret checks are incomplete; review the entire prompt. A local endpoint may retain or forward inputs.")
     try:
@@ -252,9 +288,14 @@ def run(workspace, source, provider, model, question, *, context=(), **options):
         raise gateway.AIError("Source changed since preview; review cancelled")
     print("Requesting review from the selected endpoint (model startup may take time)...", flush=True)
     try:
+        if len(sources) > 1:
+            options = {**options, "response_schema": review_schema(sources)}
         result = ai_providers.chat_response(provider, model, prompt, **options)
     except gateway.AIError:
         print("Review failed. Check that the local model server is running and the model is installed.", file=sys.stderr)
+        if len(sources) > 1:
+            print("Context review requires endpoint support for JSON schema responses. "
+                  "Try a compatible local endpoint or review one file without --context.", file=sys.stderr)
         raise
     display_review(result, sources)
     # Advice applies only to the previewed snapshots, even if a concurrent
